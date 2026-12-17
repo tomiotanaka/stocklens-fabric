@@ -15,5 +15,5 @@ class ImportBridgeTests(unittest.TestCase):
         self.assertNotRegex(dax, r'(?i)\bVAR\s+Totals\b')
         self.assertIn('GROUPBY (',dax)
         with self.assertRaises(SyncError):execute(rows,lambda _:[])
-        response=[1,1,-4,-8,2,0,0,0,0]
+        response=[1,1,-4,-8,2,0,0,0,0,4]
         self.assertEqual(execute(rows,lambda _:[dict(zip(['['+k+']' for k in FIELDS],response))]),[response])

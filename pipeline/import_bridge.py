@@ -5,7 +5,7 @@ import time
 from fabric_sync import check
 
 TEMPLATE=(Path(__file__).resolve().parents[1]/'fabric'/'StockLens-import.dax').read_text()
-FIELDS=('k','seen','qty','delta','docs','amt','gross','priced','hit')
+FIELDS=('k','seen','qty','delta','docs','amt','gross','priced','hit','remaining')
 GATE=threading.Lock()
 last_start=0.0
 

@@ -34,12 +34,22 @@ export function groupBalances(data, month) {
 function matched(g) {
   return g.delta !== 0 && g.inventory?.qty === g.delta
 }
+export const displayQty = (n, unit) => (unit && unit !== '個' ? n / 1000 : n)
+function residual(g) {
+  if (!g.inventory) return 0
+  const n = g.inventory.qty - g.delta
+  guard(Number.isSafeInteger(n), '残差が数値の上限を超えました')
+  return n
+}
 const plus = (n) => (n > 0 ? '+' + n : String(n))
 export function reconcile(data, month, site = '') {
   const { movements } = groupBalances(data, month)
   return movements
     .filter(({ t }) => !site || t.site === site || t.dest === site)
     .map(({ t, a, b }) => {
+      const value = (n) => displayQty(n, t.unit)
+      const observed = (g) => (g.inventory ? value(g.inventory.qty) : '不明')
+      const left = (g) => (g.inventory ? plus(value(residual(g))) : '不明')
       const many = a.docs > 1 || b?.docs > 1
       const same = matched(a) && (!b || matched(b))
       const match =
@@ -60,13 +70,16 @@ export function reconcile(data, month, site = '') {
         t.kind,
         t.sku,
         t.site,
-        plus(a.delta),
-        a.inventory?.qty ?? '不明',
+        plus(value(a.delta)),
+        observed(a),
         t.dest,
-        b ? plus(b.delta) : '',
-        b ? (b.inventory?.qty ?? '不明') : '',
+        b ? plus(value(b.delta)) : '',
+        b ? observed(b) : '',
         a.docs,
         b ? b.docs : '',
+        left(a),
+        b ? left(b) : '',
+        t.unit || '個',
       ]
     })
 }
@@ -94,6 +107,7 @@ export function plan(data, month, max = 2000) {
       Math.abs(r?.amount ?? 0),
       Number(r?.amount != null),
       Number(matched(g)),
+      residual(g),
     ])
   }
   return pages

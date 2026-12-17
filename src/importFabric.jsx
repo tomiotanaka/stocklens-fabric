@@ -69,6 +69,7 @@ function Run({ data, month }) {
     start(true)
     finish(null)
     let hits = 0,
+      remaining = 0,
       docs = 0,
       total = 0,
       money = 0,
@@ -96,6 +97,7 @@ function Run({ data, month }) {
         for (const row of values) {
           if (row[4]) docs++
           hits += row[8]
+          if (row[1] && row[4] && row[9]) remaining++
           total += row[1]
           money += row[7]
           net += row[5]
@@ -104,6 +106,7 @@ function Run({ data, month }) {
       }
       finish({
         hits,
+        remaining,
         docs,
         net,
         gross,
@@ -127,7 +130,7 @@ function Run({ data, month }) {
       </p>
       <p>
         Power BI
-        の一時表で未計上分を合算し、端末の計算と全組を突き合わせます。モデルへの保存・上書きは行いません。差異ゼロを含む全明細での検算です。
+        の一時表で未計上分を合算し、端末の計算と全組を突き合わせます。モデルへの保存・上書きは行いません。差異ゼロも含む10項目の検算です。小数対応単位の数量は1,000倍した整数、金額は円です。
       </p>
       {server ? (
         <>
@@ -192,6 +195,9 @@ function Run({ data, month }) {
               '未計上の伝票はありません。棚卸し明細を検算しました。'
             )}
           </p>
+          {result.docs > 0 && (
+            <p>棚卸しと未計上の両方があり、残差のある組　{result.remaining.toLocaleString()}組</p>
+          )}
           {result.complete && (
             <p>
               全拠点の差引額 {result.net.toLocaleString()}円　／　絶対差異額 {result.gross.toLocaleString()}円
@@ -213,7 +219,8 @@ function Run({ data, month }) {
       </div>
       <p>
         ZIPには上記の数値が含まれます。社内の規定に従って保管してください。列 k は一時番号、qty
-        は棚卸差異、delta は未計上合計、docs は未計上件数、hit は非ゼロの合計一致です。
+        は棚卸差異、delta は未計上合計、docs は未計上件数、hit は非ゼロの合計一致、remaining は残差です。seen
+        が0なら残差は判定対象外です。
       </p>
     </div>
   )

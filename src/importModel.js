@@ -1,4 +1,4 @@
-import { reconcile } from './reconcile.js'
+import { reconcile, displayQty } from './reconcile.js'
 import { invalidCell } from './importFiles.js'
 export const kinds = { inventory: '棚卸し差異', catalog: '商品マスター', ledger: '伝票' }
 export const methods = {
@@ -83,7 +83,7 @@ export function detect(headers) {
       : !map.month && !map.site && !map.delta && method === 'signed' && (map.name || map.pack || map.price)
         ? 'catalog'
         : 'inventory'
-  return { map, method, role, base: '個', month: '', site: '', sum: false }
+  return { map, method, role, moneySign: 'linked', base: '個', month: '', site: '', sum: false }
 }
 export function columns({ role, method }) {
   const q = { stock: ['actual', 'book'], split: ['plus', 'minus'], signed: ['delta'], reverse: ['delta'] }
@@ -123,6 +123,38 @@ function integer(raw, field, signed = true) {
   const num = Number(value.replaceAll(',', ''))
   must(signed || num >= 0, labels[field] + 'は0以上にしてください')
   return num
+}
+// Parse the decimal digits directly so 1.2 - 1.1 and 0.1 have identical integer keys.
+const measuredUnits = new Map([
+  ['kg', 'kg'],
+  ['キログラム', 'kg'],
+  ['g', 'g'],
+  ['グラム', 'g'],
+  ['l', 'L'],
+  ['リットル', 'L'],
+  ['ml', 'mL'],
+  ['ミリリットル', 'mL'],
+  ['m', 'm'],
+  ['メートル', 'm'],
+])
+function milli(raw, field, signed = true) {
+  const value = raw.normalize('NFKC').replace(/^[−▲△]/, '-')
+  must(
+    /^[+-]?(?:\d{1,12}|\d{1,3}(?:,\d{3}){1,3})(?:\.\d{1,3}0*)?$/.test(value),
+    labels[field] + 'は小数第3位までです（空欄不可）',
+  )
+  const [units, fraction = ''] = value.replace(/^[+-]|,/g, '').split('.')
+  const n = Number(units) * 1000 + Number(fraction.slice(0, 3).padEnd(3, '0'))
+  must(signed || !n || !value.startsWith('-'), labels[field] + 'は0以上にしてください')
+  return value.startsWith('-') ? -n : n
+}
+function yen(qty, unit, priceMilli) {
+  const divisor = unit === '個' ? 1000n : 1000000n
+  const amount = (BigInt(Math.abs(qty)) * BigInt(priceMilli) + divisor / 2n) / divisor
+  return safe(Math.sign(qty) * Number(amount))
+}
+export function reverseMoney(cfg) {
+  return cfg.moneySign === 'positive' || (cfg.moneySign !== 'negative' && cfg.method === 'reverse')
 }
 function safe(n) {
   must(Number.isSafeInteger(n), '数値が大きすぎます')
@@ -192,23 +224,31 @@ export function convert(rows, index, cfg, ctx, data) {
       if (ref.name && get('name')) must(ref.name === get('name'), '商品マスターと名称が異なります')
       must(pack !== 0, 'ケース入数は1以上にしてください')
       const name = get('name') || ref.name || '',
-        price = map.price ? (get('price') ? number('price', false) : undefined) : ref.price
+        priceMilli = map.price
+          ? get('price')
+            ? milli(get('price'), 'price', false)
+            : undefined
+          : ref.priceMilli,
+        price = priceMilli == null ? undefined : priceMilli / 1000
       if (role === 'catalog') {
         must(!table.has(sku), '商品コードが重複しています')
         must(name || pack || price != null, '商品情報が空です')
-        table.set(sku, { sku, name, price, pack })
+        table.set(sku, { sku, name, price, priceMilli, pack })
         continue
       }
       const site = code('site'),
         month = monthOf(get('month'), ctx)
-      const unit = norm(map.unit ? get('unit') : cfg.base)
-      const box = ['ケース', 'cs', 'case', '箱'].includes(unit)
+      const rawUnit = (map.unit ? get('unit') : cfg.base).normalize('NFKC').trim().toLowerCase()
+      const box = ['ケース', 'cs', 'case', '箱'].includes(rawUnit)
+      const measured = measuredUnits.get(rawUnit)
       must(
-        box || ['個', 'バラ', '本', '袋', '枚', '点', 'pc', 'pcs', 'パック'].includes(unit),
-        '単位を確認してください。重量・不定貫には未対応です',
+        measured || box || ['個', 'バラ', '本', '袋', '枚', '点', 'pc', 'pcs', 'パック'].includes(rawUnit),
+        '単位を確認してください。個・ケース・kg・g・L・mL・m に対応します',
       )
+      const unit = measured || '個'
       if (box) must(pack, 'ケースには入数が必要です。列を選ぶか商品マスターを先に取り込んでください')
       const factor = box ? pack : 1
+      const quantity = (k, signed) => (measured ? milli(get(k), k, signed) : number(k, signed))
       if (role === 'ledger') {
         const id = code('id'),
           kind = get('kind').replace('在庫移動', '移動').replace('仕入れ', '仕入').replace('売上げ', '売上')
@@ -227,41 +267,62 @@ export function convert(rows, index, cfg, ctx, data) {
           id,
           kind,
           dest,
-          done: safe(number('done', false) * factor),
+          unit,
+          done: safe(quantity('done', false) * factor),
           pack,
-          posted: safe(number('posted', false) * factor),
+          posted: safe(quantity('posted', false) * factor),
         })
         continue
       }
-      if (method === 'split' && number('plus', false) && number('minus', false))
+      if (method === 'split' && quantity('plus', false) && quantity('minus', false))
         throw Error('過剰・不足の両方がある集約行は明細に分けてください')
       const delta =
         method === 'stock'
-          ? number('actual') - number('book')
+          ? quantity('actual') - quantity('book')
           : method === 'split'
-            ? number('plus', false) - number('minus', false)
-            : number('delta') * (method === 'reverse' ? -1 : 1)
+            ? quantity('plus', false) - quantity('minus', false)
+            : quantity('delta') * (method === 'reverse' ? -1 : 1)
       const qty = safe(delta * factor)
       let amount = map.amount
         ? get('amount')
-          ? number('amount')
+          ? number('amount') * (reverseMoney(cfg) ? -1 : 1)
           : null
         : price == null
           ? null
-          : safe(qty * price)
+          : yen(qty, unit, priceMilli)
       must(
         amount == null || amount === 0 || Math.sign(amount) === Math.sign(qty),
-        '差異金額と数量の符号が一致しません。金額は不足を負にしてください',
+        '差異金額と数量の符号が一致しません。「金額の符号」を確認してください',
       )
       const k = key(month, site, sku),
         prev = table.get(k)
+      const beforeGross =
+        amount == null || prev?.beforeGross === null
+          ? null
+          : safe((prev?.beforeGross ?? 0) + Math.abs(amount))
+      let mixed = prev?.mixed || false
       if (prev) {
+        must(prev.unit === unit, '同じ商品で単位が異なります')
         duplicates++
         must(cfg.sum, '月・営業所・商品が重複。加算できる訂正明細だけ「重複行を合算」を選択してください')
         must(prev.name === name && prev.pack === pack, '同じ商品の名称または入数が不一致です')
+        mixed = mixed || prev.priceMilli !== priceMilli
         amount = amount == null || prev.amount == null ? null : safe(prev.amount + amount)
       }
-      table.set(k, { month, site, sku, name, pack, qty: safe((prev?.qty ?? 0) + qty), amount })
+      table.set(k, {
+        month,
+        site,
+        sku,
+        name,
+        pack,
+        unit,
+        priceMilli,
+        mixed,
+        beforeGross,
+        corrected: !!prev,
+        qty: safe((prev?.qty ?? 0) + qty),
+        amount,
+      })
     } catch (e) {
       errorCount++
       if (issues.length < 4) issues.push(i + 1 + '行目　' + e.message)
@@ -287,6 +348,7 @@ export function merge(data, batch, append) {
   const merged = { ...data, [role]: next, source: batch.source }
   const aliases = new Map(),
     units = new Map(),
+    measures = new Map(),
     totals = new Map()
   for (const table of [merged.catalog, merged.inventory, merged.ledger])
     for (const item of table.values()) {
@@ -303,6 +365,13 @@ export function merge(data, batch, append) {
           kind + 'コードの先頭ゼロに表記揺れがあります。対応を確認して統一してください。',
         )
         aliases.set(k, v)
+      }
+      if (item.unit) {
+        must(
+          !measures.has(sku) || measures.get(sku) === item.unit,
+          '同じ商品の単位が異なります。伝票も含め、単位を統一してください。',
+        )
+        measures.set(sku, item.unit)
       }
       if (pack) {
         must(!units.has(sku) || units.get(sku) === pack, '同じ商品で入数が異なります。確認してください。')
@@ -327,6 +396,7 @@ export function savedConfig(cfg, headers, name) {
     signature: profileKey(headers),
     role: cfg.role,
     method: cfg.method,
+    moneySign: cfg.moneySign || 'linked',
     base: cfg.base,
     map: Object.fromEntries(fields.filter((k) => cfg.map[k]).map((k) => [k, cfg.map[k]])),
   }
@@ -335,13 +405,15 @@ export function tableRows(batch) {
   const { role, table } = batch
   const cols =
     role === 'inventory'
-      ? ['month', 'site', 'sku', 'name', 'qty', 'amount', 'pack']
+      ? ['month', 'site', 'sku', 'name', 'qty', 'unit', 'amount', 'pack']
       : role === 'catalog'
         ? ['sku', 'name', 'price', 'pack']
-        : ['id', 'month', 'kind', 'site', 'dest', 'sku', 'done', 'posted']
+        : ['id', 'month', 'kind', 'site', 'dest', 'sku', 'done', 'posted', 'unit']
   return [
-    cols.map((k) => (k === 'qty' ? '差異数量（バラ）' : labels[k])),
-    ...Array.from(table.values(), (r) => cols.map((k) => r[k] ?? '')),
+    cols.map((k) => (k === 'qty' ? '差異数量' : labels[k])),
+    ...Array.from(table.values(), (r) =>
+      cols.map((k) => (['qty', 'done', 'posted'].includes(k) ? displayQty(r[k], r.unit) : (r[k] ?? ''))),
+    ),
   ]
 }
 function monthNo(s) {
@@ -358,12 +430,21 @@ export function evaluate(data, month, site) {
     months = new Set(),
     latest = monthNo(month)
   let gross = 0,
+    beforeGross = 0,
+    mixedPrices = 0,
+    corrected = 0,
     net = 0,
     priced = 0
   for (const row of data.inventory.values()) {
     const age = latest - monthNo(row.month)
     if (age < 0 || age >= 12 || (site && site !== row.site)) continue
     months.add(row.month)
+    if (!age) {
+      if (row.corrected) corrected++
+      if (row.mixed) mixedPrices++
+      if (row.beforeGross == null) beforeGross = NaN
+      else beforeGross += row.beforeGross
+    }
     if (!row.qty && !row.amount) continue
     if (row.qty) year.push(row)
     if (!age) {
@@ -416,10 +497,10 @@ export function evaluate(data, month, site) {
   for (const v of current) {
     const { site: b, sku, name, qty, pack } = v
     if (!qty) continue
-    if (pack > 1 && qty % pack === 0)
-      similar.push(['ケース単位', sku, name, b, qty, Math.abs(qty / pack) + 'ケース分'])
+    if (v.unit === '個' && pack > 1 && qty % pack === 0)
+      similar.push(['ケース単位', sku, name, b, qty, Math.abs(qty / pack) + 'ケース分', v.unit])
     const n = recurring.get(key(b, sku, qty))
-    if (n >= 3) similar.push(['反復', sku, name, b, qty, n + 'か月同じ数量'])
+    if (n >= 3) similar.push(['反復', sku, name, b, displayQty(qty, v.unit), n + 'か月同じ数量', v.unit])
     const pair = (type, id) => {
       const other = bucket.get(key(type, id, -qty))
       if (other && (type === '営業所間' ? other.site !== b : other.sku !== sku && other.name !== name))
@@ -428,19 +509,28 @@ export function evaluate(data, month, site) {
           sku,
           name,
           b,
-          qty,
-          (type === '営業所間' ? other.site : other.sku + ' ' + other.name) + ' ' + plus(-qty),
+          displayQty(qty, v.unit),
+          (type === '営業所間' ? other.site : other.sku + ' ' + other.name) +
+            ' ' +
+            plus(displayQty(-qty, v.unit)),
+          v.unit,
         ])
       bucket.set(key(type, id, qty), v)
     }
     pair('営業所間', sku)
     const root = skuRoot(name)
-    if (root && root !== norm(name)) pair('規格違い', key(b, root))
+    if (root && root !== norm(name)) pair('規格違い', key(b, root, v.unit))
   }
   const ledger = reconcile(data, month, site)
-  const money = current.length && priced === current.length && Number.isSafeInteger(gross)
+  const money =
+    (current.length || (corrected && Number.isSafeInteger(beforeGross))) &&
+    priced === current.length &&
+    Number.isSafeInteger(gross)
   return {
     current,
+    corrected,
+    mixedPrices,
+    beforeGross: Number.isSafeInteger(beforeGross) ? beforeGross : null,
     top,
     priority,
     similar,

@@ -1,9 +1,10 @@
 import React, { useState, useMemo, useRef } from 'react'
 import { FileUp, Download, ArrowRight, ShieldCheck, FileSpreadsheet, Trash2 } from 'lucide-react'
 import { textBook, readBook, toCSV } from './importFiles'
-import { examples, exampleLabels } from './importSamples'
+import { examples, exampleLabels, scenarios } from './importSamples'
 import {
   labels,
+  reverseMoney,
   kinds,
   methods,
   guessHeader,
@@ -19,7 +20,7 @@ import {
   profileKey,
 } from './importModel'
 import { FabricCheck } from './importFabric'
-import { signSummary } from './reconcile'
+import { signSummary, displayQty } from './reconcile'
 import { server } from './data'
 import './importer.css'
 
@@ -154,10 +155,10 @@ function Quality({ batch, method }) {
       <div className="imActions">
         <b>不足（−） {stats.negative}件</b>
         <b>過剰（＋） {stats.positive}件</b>
-        <b>差異ゼロ {stats.zero}件</b>
+        <b>数量ゼロ {stats.zero}件</b>
       </div>
       {stats.missing > 0 && <p>金額なし {stats.missing}件。金額が欠ける集計では合計を表示しません。</p>}
-      {batch.source === 'local' && (!stats.negative || !stats.positive) && (
+      {batch.source === 'local' && Boolean(stats.negative) !== Boolean(stats.positive) && (
         <p className="imWarn">片方の符号しかありません。過剰・不足の扱いを元帳票と比べてください。</p>
       )}
     </div>
@@ -172,9 +173,15 @@ function Config({ rows, idx, headers, book, data, commit, profiles, store }) {
     [name, setName] = useState('')
   const [batch, preview] = useState(null),
     [err, alert] = useState('')
+  const [acceptedPrice, allowPrice] = useState(false)
+  const mixed = useMemo(
+    () => (batch?.role === 'inventory' ? [...batch.table.values()].filter((x) => x.mixed) : []),
+    [batch],
+  )
   const [verified, verify] = useState(false)
   const [append, add] = useState(true)
   const change = (values) => {
+    allowPrice(false)
     verify(false)
     set({ ...cfg, ...values })
     preview(null)
@@ -192,6 +199,7 @@ function Config({ rows, idx, headers, book, data, commit, profiles, store }) {
     try {
       const b = convert(rows, idx, cfg, book, data)
       merge(data, b, append)
+      allowPrice(false)
       verify(false)
       preview(b)
       alert('')
@@ -201,6 +209,7 @@ function Config({ rows, idx, headers, book, data, commit, profiles, store }) {
     }
   }
   function accept() {
+    if (mixed.length && !acceptedPrice) return
     if (needSign && !verified) {
       alert('不足の符号を確認してください')
       return
@@ -254,7 +263,9 @@ function Config({ rows, idx, headers, book, data, commit, profiles, store }) {
       </div>
       <p>
         同じ見出しでも数量の向きは会社ごとに異なります。自動判別の結果と下の変換例を確認してください。
-        {role === 'inventory' ? ' 差異金額は不足を負、単価はバラ1個あたりの円で指定します。' : ''}
+        {role === 'inventory'
+          ? ' 単価は1個または表示単位あたりの円です。重量・容量・長さと単価は小数第3位まで。計算額は行ごとに円単位で四捨五入します。'
+          : ''}
       </p>
       <div className="imForm">
         {[...required, ...optional].map((k) => {
@@ -295,6 +306,7 @@ function Config({ rows, idx, headers, book, data, commit, profiles, store }) {
                   options={[
                     ['個', 'バラ（個・袋など）'],
                     ['ケース', 'ケース'],
+                    ...['kg', 'g', 'L', 'mL', 'm'].map((v) => [v, v]),
                   ]}
                   onChange={(v) => change({ base: v })}
                 />
@@ -303,10 +315,29 @@ function Config({ rows, idx, headers, book, data, commit, profiles, store }) {
           )
         })}
       </div>
+      {role === 'inventory' && cfg.map.amount && (
+        <div className="imForm">
+          <Select
+            label="金額の符号"
+            value={cfg.moneySign}
+            onChange={(moneySign) => change({ moneySign })}
+            options={[
+              ['linked', '数量に連動（' + (cfg.method === 'reverse' ? '反転する' : 'そのまま') + '）'],
+              ['negative', '不足はマイナス（そのまま）'],
+              ['positive', '不足はプラス（反転する）'],
+            ]}
+          />
+          <p>
+            元の差異金額を優先します。
+            {reverseMoney(cfg) ? '金額の正負を反転します。' : '金額の正負を維持します。'}
+            不足が負になることを確認してください。
+          </p>
+        </div>
+      )}
       {role === 'inventory' && (
         <label className="imCheck">
           <input type="checkbox" checked={cfg.sum} onChange={(e) => change({ sum: e.target.checked })} />
-          重複行を合算（月・営業所・商品が同じ追加訂正だけ）
+          重複行を合算（月・営業所・商品が同じ追加訂正だけ。棚番別・ロット別の内訳や再発行には使わないでください）
         </label>
       )}
       {role === 'ledger' && (
@@ -340,13 +371,36 @@ function Config({ rows, idx, headers, book, data, commit, profiles, store }) {
               変換結果　{batch.count.toLocaleString()}行 → {batch.table.size.toLocaleString()}件
             </h3>
             <p>
-              先頭5件を表示。数量はバラ単位です。{batch.duplicates > 0 && '訂正行を合算しました。'}
+              先頭5件を表示。ケースは個数に換算します。{batch.duplicates > 0 && '訂正行を合算しました。'}
               {exists && !append && '同じ種類の既存データはすべて置き換わります。'}
             </p>
             {role === 'inventory' && <Quality batch={batch} method={cfg.method} />}
             <Grid rows={tableRows({ ...batch, table: new Map(Array.from(batch.table).slice(0, 5)) })} />
           </div>
           <p>ここで取り込んでもFabricには送信されません。再読み込みで明細は消えます。</p>
+          {mixed.length > 0 && (
+            <label className="imCheck imWarn">
+              <input type="checkbox" checked={acceptedPrice} onChange={(e) => allowPrice(e.target.checked)} />
+              <span>
+                単価が異なる訂正、または単価の欠落が{mixed.length}組あります。
+                {mixed
+                  .slice(0, 3)
+                  .map(
+                    (x) =>
+                      x.site +
+                      ' / ' +
+                      x.sku +
+                      '（合算前の絶対額 ' +
+                      fmt(x.beforeGross) +
+                      ' → 訂正後の差引 ' +
+                      fmt(x.amount) +
+                      '）',
+                  )
+                  .join('、')}
+                。数量がゼロでも金額が残ることを理解し、訂正行として合算します。
+              </span>
+            </label>
+          )}
           {needSign && (
             <label className="imCheck imWarn">
               <input type="checkbox" checked={verified} onChange={(e) => verify(e.target.checked)} />
@@ -367,7 +421,11 @@ function Config({ rows, idx, headers, book, data, commit, profiles, store }) {
             />
           )}
           <div>
-            <button className="primary" disabled={needSign && !verified} onClick={accept}>
+            <button
+              className="primary"
+              disabled={(needSign && !verified) || (mixed.length > 0 && !acceptedPrice)}
+              onClick={accept}
+            >
               {exists && !append ? '置き換えて分析' : '取り込んで分析'} <ArrowRight size={16} />
             </button>
           </div>
@@ -396,13 +454,22 @@ function Results({ data, guided }) {
     () => ({
       items: [
         '差異明細',
-        ['営業所', '商品コード', '商品名', '差異数量', '差異金額'],
-        r.current.map((x) => [x.site, x.sku, x.name, x.qty, x.amount ?? '—']),
+        ['営業所', '商品コード', '商品名', '差異数量', '差異金額', '単位', '訂正前の絶対額', '確認事項'],
+        r.current.map((x) => [
+          x.site,
+          x.sku,
+          x.name,
+          displayQty(x.qty, x.unit),
+          x.amount ?? '—',
+          x.unit,
+          x.corrected ? (x.beforeGross ?? '—') : '',
+          x.mixed ? '単価要確認' : x.corrected ? '訂正合算' : '',
+        ]),
         '選択月の訂正相殺後、数量または金額に差異が残る明細です。金額に欠損がある場合、金額指標は表示しません。',
       ],
       similar: [
         '類似差異',
-        ['種類', '商品コード', '商品名', '営業所', '差異数量', '照合先・根拠'],
+        ['種類', '商品コード', '商品名', '営業所', '差異数量', '照合先・根拠', '単位'],
         r.similar,
         '同数の過不足、規格違い、ケース入数の倍数、同量の反復を抽出。相手は代表例です。候補同士は合算しないでください。',
       ],
@@ -433,9 +500,12 @@ function Results({ data, guided }) {
           '先の棚卸',
           '未計上件数',
           '先の件数',
+          '残差',
+          '移動先の残差',
+          '単位',
         ],
         r.ledger,
-        '同じ月・拠点・商品の未計上数量を先に合算し、移動は両側で照合します。複数伝票の合計は各行に再掲しています。重複集計せず、原票で確認してください。',
+        '残差は棚卸し差異から同じ月・拠点・商品の未計上合計を引いた数量です。移動は両側を確認します。複数伝票の合計は各行に再掲しています。重複集計せず、原票で確認してください。',
       ],
     }),
     [r, site],
@@ -480,6 +550,17 @@ function Results({ data, guided }) {
         </div>
       </div>
       <FabricCheck data={data} month={month} />
+      {r.corrected > 0 && (
+        <div className="imNotice">
+          <strong>
+            訂正合算 {r.corrected}組　{r.mixedPrices > 0 ? '単価要確認 ' + r.mixedPrices + '組' : ''}
+          </strong>
+          <p>
+            選択範囲の絶対差異額　合算前 {fmt(r.beforeGross)} → 訂正後 {fmt(r.gross)}
+            。下の指標は訂正後です。数量が相殺されても、単価が違えば金額が残ります。
+          </p>
+        </div>
+      )}
       <div className="imKPIs">
         {[
           ['差異のある明細', r.current.length.toLocaleString() + '件'],
@@ -538,7 +619,32 @@ function Results({ data, guided }) {
           </button>
         </div>
         {matches.length ? (
-          <Grid rows={[head, ...matches.slice(0, limit)]} />
+          <>
+            {tab === 'docs' && (
+              <div className="imResiduals">
+                {matches
+                  .filter(
+                    (row) => row[12] === '不明' || row[13] === '不明' || Number(row[12]) || Number(row[13]),
+                  )
+                  .slice(0, 3)
+                  .map((row) => (
+                    <p key={JSON.stringify(row.slice(0, 8))}>
+                      <strong>
+                        {row[1]}　{row[3]}
+                      </strong>
+                      <span>
+                        {row[4]}の残差 {row[12]}
+                        {row[12] === '不明' ? '' : row[14]}
+                      </span>
+                      {row[7] && (
+                        <span>{row[7] + 'の残差 ' + row[13] + (row[13] === '不明' ? '' : row[14])}</span>
+                      )}
+                    </p>
+                  ))}
+              </div>
+            )}
+            <Grid rows={[head, ...matches.slice(0, limit)]} />
+          </>
         ) : (
           <p className="imEmpty">
             {!term && tab === 'docs' && !data.ledger.size
@@ -579,20 +685,21 @@ export function Importer() {
     confirm(false)
     expand(false)
   }
-  function tutorial() {
+  function tutorial(scenario) {
     let next = emptyData()
     try {
       for (const k of ['inventory', 'ledger']) {
-        const b = textBook(examples[k], '合成データ'),
+        const b = textBook(scenario?.[k] ?? examples[k], '合成データ'),
           rows = b.sheet(),
           cfg = detect(headerAt(rows, 0))
+        if (k === 'inventory' && scenario?.method) cfg.method = scenario.method
         next = merge(next, convert(rows, 0, cfg, b, next), false)
       }
       setData(next)
       rev((n) => n + 1)
       guide(true)
       warn('')
-      tell('福岡 −11個、大阪 ＋11個。伝票照合で T72012 の両側を確認してください。')
+      tell(scenario?.note ?? '福岡 −11個、大阪 ＋11個。伝票照合で T72012 の両側を確認してください。')
     } catch (e) {
       warn(e.message)
     }
@@ -665,9 +772,18 @@ export function Importer() {
               <h2>初めての方へ</h2>
               <p>見本で福岡と大阪の差異を確認できます。実際の帳票を使う前にデータをクリアしてください。</p>
             </div>
-            <button className="secondary" disabled={busy} onClick={tutorial}>
+            <button className="secondary" disabled={busy} onClick={() => tutorial()}>
               2拠点の照合を体験 <ArrowRight size={16} />
             </button>
+          </div>
+          <div className="imScenarios">
+            {scenarios.map((item) => (
+              <button key={item.label} disabled={busy} onClick={() => tutorial(item)}>
+                <span>{item.label}</span>
+                {item.detail}
+                <ArrowRight size={15} />
+              </button>
+            ))}
           </div>
           <div className="imActions">
             <Select
@@ -857,7 +973,7 @@ export function Importer() {
               先頭30行以内に見出しがある明細表を使います。小計・結合セルを除き、計算式は値に変換し、コードは文字列で用意します。営業所と商品は同じ表記で統一してください。Excelでは非表示の行も含めます。月次履歴は種類ごとに合計10万件までです。
             </p>
             <p>
-              数量と金額は整数で、バラ単位は商品ごとに統一してください。移動の照合には両拠点の棚卸し明細が必要です。差異がない月も履歴に含めるには数量0の行を残してください。
+              個数・ケース・差異金額は整数です。kg・g・L・mL・mと単価は小数第3位まで。商品ごとに単位を統一してください。移動の照合には両拠点の棚卸し明細が必要です。差異がない月も履歴に含めるには数量0の行を残してください。
             </p>
             <div className="imActions">
               {Object.entries(exampleLabels).map(([k, l]) => (

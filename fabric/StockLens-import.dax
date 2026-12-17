@@ -21,6 +21,7 @@ RETURN
       GroupedLegs, "k",[batchKey], "seen",[obsCount], "qty",[obsUnits],
       "delta",[expectedUnits], "docs",[openDocs], "amt",[yenNet],
       "gross",[yenAbs], "priced",[pricedCount],
-      "hit",IF([obsCount]=1 && [expectedUnits]<>0 && [obsUnits]=[expectedUnits],1,0)
+      "hit",IF([obsCount]=1 && [expectedUnits]<>0 && [obsUnits]=[expectedUnits],1,0),
+      "remaining",IF([obsCount]=1,[obsUnits]-[expectedUnits],0)
     )
 ORDER BY [k]

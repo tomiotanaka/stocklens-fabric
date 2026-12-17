@@ -139,8 +139,8 @@ test('動的キー、30000を超えるコードや異なる拠点数、識別情
   const next = merge(data, batch(t), true)
   const pages = plan(next, '2026-08', 3)
   assert.equal(pages.length, 2)
-  assert.deepEqual(pages[0].expected[0], [1, 1, -4, -8, 2, 0, 0, 0, 0])
-  assert.deepEqual(pages[1].expected[0], [2, 1, 4, 8, 2, 0, 0, 0, 0])
+  assert.deepEqual(pages[0].expected[0], [1, 1, -4, -8, 2, 0, 0, 0, 0, 4])
+  assert.deepEqual(pages[1].expected[0], [2, 1, 4, 8, 2, 0, 0, 0, 0, -4])
   for (const p of pages) {
     assert(p.input.every((row) => row.length === 6 && row.every(Number.isSafeInteger)))
     assert(!JSON.stringify(p.input).includes('40001'))
@@ -157,7 +157,7 @@ test('同一拠点の移動と売上を合算し、片側に別の伝票があ�
   const next = merge(inv, batch(t), true)
   assert.equal(evaluate(next, '2026-08', 'A').ledger[0][0], '合計一致（複数伝票）')
   assert.deepEqual(
-    plan(next, '2026-08')[0].expected.map((r) => r.at(-1)),
+    plan(next, '2026-08')[0].expected.map((r) => r[8]),
     [1, 1],
   )
 })
@@ -170,4 +170,51 @@ test('合計行・先頭ゼロの不一致・入数の食い違いで停止', ()
 test('反転後と訂正相殺後の不足、過剰、ゼロを区別', () => {
   const table = batch(h + row + '202608,福岡,002,0\n202608,福岡,003,8', { method: 'reverse' }).table
   assert.deepEqual(signSummary(table), { positive: 1, negative: 1, zero: 1, missing: 3 })
+})
+
+test('重量の小数・単価小数、伝票両端の残差を固定小数点で検算', () => {
+  const data = merge(
+    emptyData(),
+    batch('月,営業所,品番,実棚,帳簿,単位,単価\n202609,A,W1,0.1,0.7,kg,120.9\n202609,B,W1,0.8,0.3,kg,121'),
+    true,
+  )
+  const next = merge(
+    data,
+    batch('伝票番号,月,種別,営業所,移動先,品番,実績,計上,単位\nW,202609,移動,A,B,W1,0.6,0.1,kg'),
+    true,
+  )
+  const r = evaluate(next, '2026-09', '')
+  assert.equal(r.gross, 134)
+  assert.equal(r.ledger[0][0], '要確認')
+  assert.deepEqual(r.ledger[0].slice(-3), ['-0.1', '0', 'kg'])
+  assert.deepEqual(
+    plan(next, '2026-09')[0].expected.map((r) => r.slice(-2)),
+    [
+      [0, -100],
+      [1, 0],
+    ],
+  )
+})
+test('金額符号の連動反転と独立設定', () => {
+  const s = '月,営業所,品番,差異,差異金額\n202609,A,W1,3,450'
+  assert.equal([...batch(s, { method: 'reverse' }).table.values()][0].amount, -450)
+  assert.equal(
+    [...batch(s.replace('450', '-450'), { method: 'reverse', moneySign: 'negative' }).table.values()][0]
+      .amount,
+    -450,
+  )
+  assert.throws(() => batch(s, { method: 'reverse', moneySign: 'negative' }), /符号/)
+})
+test('訂正時の単価違いと合算前絶対額は保持し合算後と分ける', () => {
+  const a = batch('月,営業所,品番,差異,単価\n202609,A,W1,-2,120\n202609,A,W1,2,180', { sum: true })
+  const r = evaluate(merge(emptyData(), a, true), '2026-09', '')
+  assert.deepEqual([r.gross, r.beforeGross, r.mixedPrices], [120, 600, 1])
+  assert.equal(r.current[0].qty, 0)
+})
+test('同じ商品の単位違いと桁超過は拒否。Lの端数は整数円に四捨五入', () => {
+  const q = '月,営業所,品番,差異,単位,単価\n202609,A,W1,-0.005,L,100'
+  const a = merge(emptyData(), batch(q), true)
+  assert.equal(evaluate(a, '2026-09', '').net, -1)
+  assert.throws(() => batch(q.replace('0.005', '0.0005')), /小数/)
+  assert.throws(() => merge(a, batch(q.replace('A,', 'B,').replace(',L,', ',kg,')), true), /単位/)
 })
