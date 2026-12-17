@@ -1,0 +1,274 @@
+.imStack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.imRoot {
+  max-width: 1260px;
+  margin: 0 auto;
+  color: #203451;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.imRoot p {
+  line-height: 1.7;
+  color: #536681;
+  font-size: 14px;
+}
+.imRoot .panel {
+  padding: clamp(14px, 2vw, 24px);
+}
+.imSafe,
+.imLine,
+.imActions,
+.imDrop,
+.imTabs,
+.imCheck {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.imSafe {
+  color: #146557;
+  background: #e5f5f0;
+  border-radius: 10px;
+  padding: 12px 16px;
+  flex-wrap: nowrap;
+  font-size: 14px;
+}
+.imLine {
+  justify-content: space-between;
+}
+.imLine > * {
+  min-width: 0;
+}
+.imDrop {
+  background: #f4f8ff;
+  border: 1.5px dashed #87a6e7;
+  border-radius: 14px;
+  padding: clamp(16px, 3.4vw, 44px);
+  color: #1749b9;
+  gap: 20px;
+}
+.imDrop h2 {
+  color: #162f55;
+  margin-bottom: 6px;
+}
+.imDrop div {
+  flex: 1 1 260px;
+}
+.imActions {
+  gap: 10px 15px;
+}
+.imActions span {
+  font-size: 13px;
+  color: #566782;
+}
+.imChip,
+.imTabs button {
+  background: #f1f5fc;
+  padding: 8px 13px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 14px;
+  color: #2b4a71;
+}
+.imTabs {
+  gap: 5px;
+}
+.imTabs button[aria-pressed='true'],
+.imChip:hover {
+  background: #174cf3;
+  color: white;
+}
+.imSteps,
+.imKPIs,
+.imForm {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.imSteps strong {
+  color: #1851d7;
+  font-size: 20px;
+}
+.imSteps h3 {
+  margin: 8px 0;
+}
+.imKPIs {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.imKPIs .panel {
+  font-size: 14px;
+  min-width: 0;
+  padding: 16px;
+}
+.imKPIs strong {
+  display: block;
+  color: #0c264d;
+  letter-spacing: -0.02em;
+  font-size: clamp(18px, 1.65vw, 30px);
+  margin-top: 7px;
+}
+.imRoot summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+.imRoot details[open] > * + * {
+  margin-top: 14px;
+}
+.imRoot input:not([type='checkbox']):not([type='file']),
+.imRoot select,
+.imRoot textarea {
+  background: white;
+  max-width: 100%;
+  font: inherit;
+  color: #1d355a;
+  border: 1px solid #b7c9df;
+  border-radius: 8px;
+  padding: 10px;
+  min-height: 42px;
+}
+.imRoot select,
+.imRoot label + input,
+.imRoot textarea {
+  width: 100%;
+}
+.imRoot label {
+  display: block;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.imRoot label.imCheck {
+  display: flex;
+  flex-wrap: nowrap;
+}
+.imCheck input {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+.imRoot input:focus {
+  outline: 2px solid #628aff;
+}
+.imRoot select {
+  margin-top: 5px;
+  font-weight: 450;
+}
+.imRoot label + input,
+.imRoot label + label {
+  margin-top: 8px;
+}
+.imRoot .imActions label {
+  margin: 0;
+  max-width: 100%;
+}
+.imNotice,
+.imEmpty {
+  padding: 16px;
+  background: #f2f6fc;
+  border-radius: 12px;
+}
+.imRoot .scroller {
+  max-height: 460px;
+}
+.imRoot th,
+.imRoot td {
+  text-align: left;
+  max-width: 330px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 12px;
+  border-bottom: 1px solid #e0e7f2;
+}
+.imRoot th {
+  position: sticky;
+  top: 0;
+  background: #edf3fb;
+  color: #374d6e;
+}
+.imRoot td.imMinus {
+  color: #ae411e;
+  font-weight: 650;
+}
+.imRoot button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.imRoot [role='alert'] {
+  white-space: pre-line;
+  background: #fff2e8;
+  color: #942d15;
+  border-radius: 10px;
+  padding: 14px;
+}
+.imRoot [role='status'] {
+  color: #0d6853;
+}
+.imForm {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+}
+@media (max-width: 900px) {
+  .imKPIs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .imSteps {
+    grid-template-columns: 1fr;
+  }
+  .imDrop {
+    gap: 12px;
+  }
+  .imRoot .imActions {
+    gap: 8px;
+  }
+  .imRoot input,
+  .imRoot select {
+    font-size: 16px;
+  }
+  .importLaunch {
+    margin-left: auto;
+  }
+}
+@media (max-width: 540px) {
+  .imDrop .primary {
+    width: 100%;
+  }
+  .imKPIs {
+    gap: 8px;
+  }
+  .imKPIs .panel {
+    padding: 12px;
+  }
+  .imRoot .imSafe {
+    font-size: 13px;
+  }
+  .imRoot .imTabs button {
+    padding: 8px;
+  }
+  .imRoot label {
+    font-size: 15px;
+  }
+  .imRoot .imLine input {
+    width: 100%;
+  }
+  .imRoot .imLine .imActions {
+    width: 100%;
+  }
+  .imActions label {
+    flex: 1;
+  }
+}
+@media (min-width: 901px) {
+  .importLaunch {
+    order: 2;
+  }
+  .filters {
+    order: 3;
+  }
+  .openAI {
+    order: 4;
+  }
+}

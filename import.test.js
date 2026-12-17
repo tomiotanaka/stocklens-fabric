@@ -1,0 +1,115 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { textBook, readBook, toCSV } from './src/importFiles.js'
+import {
+  convert,
+  detect,
+  emptyData,
+  evaluate,
+  guessHeader,
+  headerAt,
+  merge,
+  profileKey,
+  savedConfig,
+} from './src/importModel.js'
+import { examples } from './src/importSamples.js'
+
+function batch(text, overrides = {}, data = emptyData()) {
+  const b = textBook(text),
+    rows = b.sheet(),
+    i = guessHeader(rows),
+    headers = headerAt(rows, i)
+  return convert(rows, i, { ...detect(headers), ...overrides }, b, data)
+}
+const h = '年月,営業所,商品CD,差異\n'
+const row = '202608,福岡,001,-11\n'
+test('3帳票で同じ符号・先頭ゼロ、反転にも対応', () => {
+  for (const k of ['inventory', 'stock', 'split']) {
+    const v = [...batch(examples[k]).table.values()].filter((s) => s.month === '2026-08' && s.sku === '001')
+    assert.deepEqual(
+      v.map((s) => s.qty),
+      [-11, 11],
+    )
+  }
+  assert.equal([...batch(h + row, { method: 'reverse' }).table.values()][0].qty, 11)
+})
+test('年月・数値の表記揺れ、CSV引用符、見出し前の行、タブ', () => {
+  const text = '棚卸表\n対象月,倉庫,品番,差異数,商品名\n2024/02/29,大阪,0001,"−1,234","あ,い"'
+  const v = [...batch(text).table.values()][0]
+  assert.deepEqual([v.name, v.qty, v.sku], ['あ,い', -1234, '0001'])
+  assert.equal(batch((h + row).replaceAll(',', '\t')).table.size, 1)
+  assert.throws(() => batch(text.replace('2024', '2025')), /年月/)
+})
+test('不足が空欄、不正整数、曖昧な列、入数なし、異符号の金額は中断', () => {
+  for (const s of [
+    h + row.replace('-11', ''),
+    h + row.replace('-11', '2.5'),
+    h + row + '小計,,,',
+    examples.inventory.replace('ケース,1,200,12', 'ケース,1,200,'),
+    h.replace('差異', '差異,差異金額') + row.replace('-11', '-11,10'),
+    h.replace('営業所', '商品CD') + row,
+  ]) {
+    assert.throws(() => batch(s))
+  }
+})
+test('営業所と月の共通指定。プロフィールは値を保持せず列順に依存しない', () => {
+  const headers = ['商品CD', '差異'],
+    cfg = { ...detect(headers), month: '202608', site: '福岡', sum: true }
+  const p = savedConfig(cfg, headers, '月次')
+  assert.equal(profileKey(['差異', '商品CD']), p.signature)
+  assert(!('month' in p || 'site' in p || 'sum' in p))
+  const o = [...batch('商品CD,差異\n001,11', { ...cfg, ...p }).table.values()][0]
+  assert.deepEqual([o.month, o.site, o.name], ['2026-08', '福岡', ''])
+})
+test('重複は明示的な訂正のみ合算、再読込時の二重計上を拒否', () => {
+  const s = h + row + row.replace('-11', '11')
+  assert.throws(() => batch(s), /重複/)
+  const b = batch(s, { sum: true }),
+    d = merge(emptyData(), b, true)
+  assert.equal(evaluate(d, '2026-08', '').top.length, 0)
+  assert.throws(() => merge(d, b, true), /重複/)
+  assert.equal(d.inventory.size, 1)
+})
+test('マスターと営業所間照合、規格、反復、ケース、全社順位、帳簿側の片側不足', () => {
+  let data = emptyData()
+  for (const k of ['catalog', 'inventory', 'ledger']) data = merge(data, batch(examples[k], {}, data), true)
+  const v = evaluate(data, '2026-08', '')
+  assert.deepEqual([v.net, v.gross, v.hidden], [960, 10440, 9480])
+  assert.deepEqual(v.top[0].slice(2), [4, 2, 3])
+  assert.equal(new Set(v.similar.map((x) => x[0])).size, 4)
+  assert.equal(v.priority[0].at(-1), 8)
+  assert.equal(v.ledger[0][0], '数量一致')
+  const missing = merge(data, batch(h + row), false)
+  assert.equal(evaluate(missing, '2026-08', '').ledger[0][0], '明細不足')
+  const reduced = merge(data, batch(examples.stock.replace('111', '109')), false)
+  assert.equal(evaluate(reduced, '2026-08', '').ledger[0][0], '要確認')
+  assert.equal(evaluate(reduced, '2026-08', '').priority.length, 0)
+})
+test('マスターの入数と単価から計算、金額欠損時は合計を出さない', () => {
+  let data = merge(emptyData(), batch(examples.catalog), false)
+  const csv = '締め月,営業所,商品コード,単位,差異\n202608,福岡,001,ケース,-2'
+  data = merge(data, batch(csv, {}, data), true)
+  assert.equal(evaluate(data, '2026-08', '').net, -6000)
+  data = merge(data, batch(h + row.replace('001', '999'), {}, data), true)
+  assert.equal(evaluate(data, '2026-08', '').net, null)
+})
+test('見本とファイルは混ぜない。CSVの式風文字列を無効化', () => {
+  const data = { ...emptyData(), source: 'example' }
+  assert.throws(() => batch(h + row, {}, data), /見本/)
+  assert.match(toCSV([['=SUM(A1)', '  @x', -1]]), /"'=SUM\(A1\)","'  @x","-1"/)
+})
+test('5万行、100列、容量超過は停止', async () => {
+  assert.throws(() => batch(h + row.repeat(50001), { sum: true }), /5万/)
+  assert.throws(() => textBook('a,'.repeat(101) + '\n1'), /100列/)
+  await assert.rejects(readBook({ size: 5242881 }), /5 MB/)
+})
+test('任意の営業所数と商品数で5万行を読み、月別にTOP30を計算', () => {
+  const rows = Array.from({ length: 50000 }, (_, i) =>
+    ['2026-01', '営業所' + (i % 50), String(Math.floor(i / 50)), i % 2 ? -1 : 1].join(','),
+  )
+  const b = batch(h + rows.join('\n')),
+    result = evaluate(merge(emptyData(), b, true), '2026-01', '')
+  assert.equal(result.current.length, 50000)
+  assert.equal(result.top.length, 30)
+  assert.equal(result.top[0][2], 50)
+})

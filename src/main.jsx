@@ -16,15 +16,17 @@ import {OfficeTable,ProductTable} from './tables'
 import {Assistant} from './assistant'
 import {Modal,Item,Rules,Report} from './dialogs'
 import './style.css'
+import {Importer} from './importer'
+import {FileUp} from 'lucide-react'
 const nav=[
- ['home','ダッシュボード',House],['dax','Fabric分析',CloudCheck],['branches','営業所別分析',ChartNoAxesColumnIncreasing],
+ ['home','ダッシュボード',House],['import','データ取込',FileUp],['dax','Fabric分析',CloudCheck],['branches','営業所別分析',ChartNoAxesColumnIncreasing],
  ['forecast','翌月予測',CalendarSearch],['variants','5条件比較',FlaskConical],['rep','反復試験',Repeat2],['national','全社TOP30',Trophy],['similar','類似差異',ScanSearch],['ledger','伝票照合',ReceiptText],['products','商品別分析',Box],
  ['focus','重点確認リスト',ClipboardCheck],['actions','改善管理',RefreshCw],['savings','効果試算',Calculator],['performance','Fabric検証',Gauge],['report','レポート',FileText]
 ]
 function Sidebar({page,go,menu}){
  return <nav className={menu?'open':''}><button className="brand" onClick={()=>go('home')}>Stock<span>Lens</span></button>
- {nav.map(([id,name,Icon])=><button key={id} aria-current={page===id?'page':undefined} onClick={()=>go(id)}><Icon/>{name}</button>)}
- <div className="foot">※ この画面のデータは<br/>デモ用のサンプルです。</div><button className="link" onClick={()=>go('rules')}><CircleHelp/>集計ルール</button></nav>
+ {nav.filter(([id])=>page!=='import'||['home','import'].includes(id)).map(([id,name,Icon])=><button key={id} aria-current={page===id?'page':undefined} onClick={()=>go(id)}><Icon/>{page==='import'&&id==='home'?'デモに戻る':name}</button>)}
+ <div className="foot">{page==='import'?'取込専用・端末内':'デモ用の架空データ'}</div>{page!=='import'&&<button className="link" onClick={()=>go('rules')}><CircleHelp/>集計ルール</button>}</nav>
 }
 function App(){
  const [page,view]=useState(previous.page??'home'),[b,setB]=useState(previous.b??-1),[m,setMonth]=useState(previous.followLatest?latest:previous.m??latest),[modal,show]=useState(null)
@@ -32,10 +34,13 @@ function App(){
  const [menu,setMenu]=useState(false),[chat,toggle]=useState(()=>window.innerWidth>=1210)
  const [{records,error},update]=useState(loadPlans)
  const [audit,setAudit]=useState(previous.audit??false)
- const lab=['variants','dax','rep'].includes(page)
+ const importing=page==='import'
+ const [started,start]=useState(false)
+ const lab=['import','variants','dax','rep'].includes(page)
  const scope=page==='national'?-1:b
  const rows=useMemo(()=>products(m,scope),[m,scope])
  function go(id,matched=false){
+  if(id==='import')start(true)
   filterMatches(id==='ledger'&&matched===true)
   setMenu(false)
   if(id==='report'||id==='rules')return show({id})
@@ -66,11 +71,12 @@ function App(){
  <label><CalendarDays/><select aria-label="対象月" value={m} onChange={e=>setMonth(Number(e.target.value))}>{span(latest,latest-22).reverse().map(d=><option value={d} key={d}>{label(d)}</option>)}</select><ChevronDown/></label>
  <button className="primary" onClick={()=>go('report')}>レポート出力</button></div>}
  {!lab&&!chat&&<button className="openAI" onClick={()=>toggle(true)} aria-label="AIアシスタントを開く"><Sparkles/>AI</button>}
- {lab&&<button className="link labLink" onClick={()=>go('home')}>ダッシュボードへ <ArrowRight/></button>}
- </header>{page!=='variants'&&<Sync remember={()=>rememberFilters({page,m,b,audit,followLatest:m===latest})}/>}
+ {page==='home'&&<button className="link importLaunch" onClick={()=>go('import')}><FileUp size={16}/>Excel・CSV取込</button>}
+ {lab&&<button className="link labLink" onClick={()=>go('home')}>{importing?'デモに戻る':'ダッシュボードへ'} <ArrowRight/></button>}
+ </header>{started&&<div hidden={!importing}><Importer/></div>}{!importing&&page!=='variants'&&<Sync remember={()=>rememberFilters({page,m,b,audit,followLatest:m===latest})}/>}
  {amounts&&['home','branches','national'].includes(page)&&<div className="opsRibbon"><b>{operationSource} · {label(m)}</b><span>差引 {yen(amounts.net)}</span><span>絶対差異 {yen(amounts.gross)}</span><span>拠点内の相殺分 {yen(amounts.hidden)}</span></div>}
  {page==='home'&&<>{m===latest&&<Lead b={b} open={()=>go('dax')}/>}<div className="homeLinks"><button className="launch30"  onClick={()=>go('forecast')}><CalendarSearch size={21}/><b>翌月、どの30商品から点検する？</b><span>候補と選定理由を見る <ArrowRight size={16}/></span></button><button className="compareLink" onClick={()=>go('variants')}><FlaskConical size={18}/>1,500万明細の比較</button></div><Metrics {...{m,b,go,products:rows}}/><div className="charts"><Trend {...{b,m,setMonth}}/><Rank {...{m,b,select,go}}/></div></>}
- {page==='dax'?<FabricAnalysis b={b} detail={detail} ledger={site=>{setB(site);go('ledger',true)}} national={()=>go('national')} forecast={site=>{setB(site);setMonth(latest);go('forecast')}}/>:
+ {importing?null:page==='dax'?<FabricAnalysis b={b} detail={detail} ledger={site=>{setB(site);go('ledger',true)}} national={()=>go('national')} forecast={site=>{setB(site);setMonth(latest);go('forecast')}}/>:
  page==='rep'?<Trials/>:page==='variants'?<Experiments repeat={()=>go('rep')} initial={b} back={site=>{setB(site);go('forecast')}}/>:page==='performance'?<Performance/>:page==='savings'?<Savings {...{m,b,go}}/>:page==='ledger'?<Ledger key={b+'-'+m+'-'+onlyMatched} matched={onlyMatched} draft={(i,site,plan)=>show({...createDraft(i,site,m),plan,document:true})} {...{m,b,detail}}/>:page==='forecast'?<Predictions key={b+'-'+m} {...{m,b,detail,go,audit,setAudit}} select={id=>{setB(id);window.scrollTo(0,0)}}/>:
  page==='actions'?<Improvements {...{m,b,records,edit:show,error,go,detail}}/>:
  page==='similar'?<Similar key={b+'-'+m} {...{m,b,detail}}/>:page==='branches'?<OfficeTable {...{m,b,select}}/>:<ProductTable key={page+'-'+scope} {...{page,m,b:scope,go,detail,products:rows}}/>}

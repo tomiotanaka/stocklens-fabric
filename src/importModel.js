@@ -1,0 +1,440 @@
+import { invalidCell } from './importFiles.js'
+export const kinds = { inventory: '棚卸し差異', catalog: '商品マスター', ledger: '伝票' }
+export const methods = {
+  signed: '差異数量（不足はマイナス）',
+  stock: '実棚数 − 帳簿数',
+  split: '過剰数 − 不足数',
+  reverse: '差異数量（不足はプラス）',
+}
+const fields = {
+  month: '締め月|対象月|棚卸月|棚卸年月|年月|月度|月|棚卸日|日付|期間|計上月|month|period|date',
+  site: '営業所|営業所名|営業所コード|拠点|拠点名|倉庫|倉庫名|店|店舗|事業所|センター|店舗コード|拠点コード|倉庫コード|元拠点|移動元営業所|移動元|branch|office|site|srcID',
+  sku: '商品コード|商品CD|品番|品目|商品番号|品目コード|製品コード|JAN|JANコード|SKU|code|prodID|productcode|商品ID',
+  name: '商品名|品名|商品名称|製品名|名称|品目名|productname|name',
+  unit: '単位|数え方|数量単位|unit',
+  price: '単価|原価|原単価|在庫単価|評価単価|price',
+  pack: 'ケース入数|入数|入数個|入目|pack|入数個cs|入数個ケース',
+  amount: '差異金額|差額|過不足金額|差異額|棚卸差額|amount',
+  delta:
+    '差異数量|過不足数|差異|過不足|差異数|棚卸差異|増減|差引数量|棚卸差異数|差異数量個|差異数個|差数|差引|差|qty|delta|variance',
+  actual: '実棚数|実棚|実在庫|実棚卸数|実棚数量|実在庫数|棚卸数量|実数|現物数|actual|physical',
+  book: '帳簿数|帳簿|帳簿在庫|帳簿在庫数|理論在庫|理論数|帳簿数量|理論在庫数|システム在庫|book',
+  plus: '過剰数|過剰|過剰数量|過多|余剰数|surplus',
+  minus: '不足数|不足|不足数量|欠損数|shortage',
+  id: '伝票番号|伝票ID|伝票No|docID|伝票コード',
+  kind: '種別|伝票区分|区分|伝票種別|kind|type',
+  dest: '移動先|相手拠点|入庫拠点|移動先営業所|転送先|dstID',
+  done: '実績数量|実績|実績数|移動数|doneQty',
+  posted: '計上数量|計上|計上数|postedQty',
+}
+export const labels = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v.split('|')[0]]))
+const norm = (v) =>
+  String(v)
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\s_.()（）【】\/・-]/g, '')
+const aliases = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v.split('|').map(norm)]))
+const must = (ok, msg) => {
+  if (!ok) throw Error(msg)
+}
+const str = (x) => String(x ?? '').trim()
+const present = (row) => row.some((x) => str(x) !== '')
+export const key = (...values) => JSON.stringify(values)
+export function matchHeader(names) {
+  const mapped = {}
+  for (const [field, list] of Object.entries(aliases)) {
+    const matches = names.filter((n) => list.includes(norm(n)))
+    if (matches.length === 1) mapped[field] = matches[0]
+  }
+  return mapped
+}
+export function guessHeader(rows) {
+  let score = 0,
+    index = 0
+  rows.slice(0, 30).forEach((r, i) => {
+    const m = matchHeader(r.filter((x) => typeof x === 'string'))
+    const n = Object.keys(m).length + (m.sku ? 3 : 0)
+    if (n > score) {
+      score = n
+      index = i
+    }
+  })
+  return index
+}
+export function headerAt(rows, i) {
+  const raw = rows[i] || []
+  let length = raw.length
+  while (length && !str(raw[length - 1])) length--
+  const headers = Array.from({ length }, (_, j) => str(raw[j]))
+  must(
+    length && headers.every((h, j) => h.length <= 100 && h && raw[j] !== invalidCell),
+    '見出し行を選んでください。空の列名、長すぎる列名や数式は使えません。',
+  )
+  must(new Set(headers.map(norm)).size === length, '同じ見出しが複数あります。列名を区別してください。')
+  return headers
+}
+export function detect(headers) {
+  const map = matchHeader(headers)
+  const method = map.actual && map.book ? 'stock' : map.plus && map.minus ? 'split' : 'signed'
+  const role =
+    map.id && map.done
+      ? 'ledger'
+      : !map.month && !map.site && !map.delta && method === 'signed' && (map.name || map.pack || map.price)
+        ? 'catalog'
+        : 'inventory'
+  return { map, method, role, base: '個', month: '', site: '', sum: false }
+}
+export function columns({ role, method }) {
+  const q = { stock: ['actual', 'book'], split: ['plus', 'minus'], signed: ['delta'], reverse: ['delta'] }
+  if (role === 'catalog') return [['sku'], ['name', 'pack', 'price']]
+  if (role === 'ledger')
+    return [
+      ['month', 'site', 'sku', 'id', 'kind', 'done', 'posted'],
+      ['dest', 'unit', 'pack'],
+    ]
+  return [
+    ['month', 'site', 'sku', ...q[method]],
+    ['name', 'unit', 'pack', 'price', 'amount'],
+  ]
+}
+function monthOf(raw, ctx) {
+  const v = raw.normalize('NFKC')
+  if (ctx.excel && /^\d{5}(\.\d+)?$/.test(v)) {
+    return new Date((Math.floor(Number(v)) - (ctx.epoch1904 ? 24107 : 25569)) * 86400000)
+      .toISOString()
+      .slice(0, 7)
+  }
+  const p = v.match(/^(\d{4})(?:[-/.年](\d{1,2})(?:月|[-/.月](\d{1,2})日?)?|(\d{2})(\d{2})?)$/)
+  const m = p && +(p[2] || p[4]),
+    d = p && +(p[3] || p[5] || 1)
+  must(
+    m >= 1 && m <= 12 && +p[1] >= 1900 && d >= 1 && d <= new Date(Date.UTC(+p[1], m, 0)).getUTCDate(),
+    '年月を確認してください（例 2026-08）',
+  )
+  return p[1] + '-' + String(m).padStart(2, '0')
+}
+function integer(raw, field, signed = true) {
+  const value = raw.normalize('NFKC').replace(/^[−▲△]/, '-')
+  must(
+    /^[+-]?(?:\d{1,12}|\d{1,3}(?:,\d{3}){1,3})(?:\.0+)?$/.test(value),
+    labels[field] + 'に整数が必要です（空欄不可）',
+  )
+  const num = Number(value.replaceAll(',', ''))
+  must(signed || num >= 0, labels[field] + 'は0以上にしてください')
+  return num
+}
+function safe(n) {
+  must(Number.isSafeInteger(n), '数値が大きすぎます')
+  return n
+}
+export function emptyData() {
+  return { catalog: new Map(), inventory: new Map(), ledger: new Map() }
+}
+function product(data, sku) {
+  return data.catalog.get(sku) || {}
+}
+export function convert(rows, index, cfg, ctx, data) {
+  const headers = headerAt(rows, index)
+  const { role, method, map } = cfg
+  const [required, optional] = columns(cfg)
+  const used = [...required, ...optional].filter((k) => map[k])
+  for (const k of required)
+    must(
+      (map[k] && headers.includes(map[k])) || (['site', 'month'].includes(k) && str(cfg[k])),
+      labels[k] + 'の列または共通値を指定してください',
+    )
+  must(
+    used.every((k) => headers.includes(map[k])) && new Set(used.map((k) => map[k])).size === used.length,
+    '読み取る列は項目ごとに分けてください',
+  )
+  if (role === 'catalog') must(used.length > 1, '商品名・ケース入数・単価のどれかを指定してください')
+  must(
+    ctx.encoding !== '合成データ' || !data.source || data.source === 'example',
+    '見本とファイルは混在できません。先にデータをクリアしてください。',
+  )
+  must(
+    ctx.encoding === '合成データ' || data.source !== 'example',
+    '見本をクリアしてからファイルを取り込んでください。',
+  )
+  const positions = Object.fromEntries(used.map((k) => [k, headers.indexOf(map[k])]))
+  const table = new Map(),
+    issues = []
+  let count = 0,
+    duplicates = 0,
+    errorCount = 0
+  for (let i = index + 1; i < rows.length; i++) {
+    const row = rows[i]
+    if (!present(row)) continue
+    must(++count <= 50000, '明細は1回5万行までです')
+    try {
+      must(row.length <= headers.length || !present(row.slice(headers.length)), '見出しより列数が多い行です')
+      function get(k) {
+        const v = positions[k] != null ? row[positions[k]] : k === 'month' || k === 'site' ? cfg[k] : ''
+        must(v !== invalidCell, labels[k] + 'の数式・エラーを値に変換してください')
+        return str(v)
+      }
+      const code = (k) => {
+        const s = get(k)
+        must(s && s.length <= 120 && !/[\r\n]/.test(s), labels[k] + 'を確認してください')
+        return s
+      }
+      const number = (k, signed) => integer(get(k), k, signed)
+      const sku = code('sku'),
+        ref = product(data, sku)
+      const pack = get('pack') ? number('pack', false) : ref.pack
+      must(pack !== 0, 'ケース入数は1以上にしてください')
+      const name = get('name') || ref.name || '',
+        price = map.price ? (get('price') ? number('price', false) : undefined) : ref.price
+      if (role === 'catalog') {
+        must(!table.has(sku), '商品コードが重複しています')
+        must(name || pack || price != null, '商品情報が空です')
+        table.set(sku, { sku, name, price, pack })
+        continue
+      }
+      const site = code('site'),
+        month = monthOf(get('month'), ctx)
+      const unit = norm(map.unit ? get('unit') : cfg.base)
+      const box = ['ケース', 'cs', 'case', '箱'].includes(unit)
+      must(
+        box || ['個', 'バラ', '本', '袋', '枚', '点', 'pc', 'pcs', 'パック'].includes(unit),
+        '単位を確認してください。重量・不定貫には未対応です',
+      )
+      if (box) must(pack, 'ケースには入数が必要です。列を選ぶか商品マスターを先に取り込んでください')
+      const factor = box ? pack : 1
+      if (role === 'ledger') {
+        const id = code('id'),
+          kind = get('kind').replace('在庫移動', '移動').replace('仕入れ', '仕入').replace('売上げ', '売上')
+        must(
+          ['仕入', '返品', '売上', '移動'].includes(kind),
+          '種別は売上・仕入・返品・移動から選んでください',
+        )
+        const dest = kind === '移動' ? code('dest') : ''
+        must(site !== dest, '移動元と移動先が同じです')
+        const k = key(month, id, sku, site, dest, kind)
+        must(!table.has(k), '同じ伝票明細が重複しています')
+        table.set(k, {
+          month,
+          site,
+          sku,
+          id,
+          kind,
+          dest,
+          done: safe(number('done', false) * factor),
+          posted: safe(number('posted', false) * factor),
+        })
+        continue
+      }
+      if (method === 'split' && number('plus', false) && number('minus', false))
+        throw Error('過剰・不足の両方がある集約行は明細に分けてください')
+      const delta =
+        method === 'stock'
+          ? number('actual') - number('book')
+          : method === 'split'
+            ? number('plus', false) - number('minus', false)
+            : number('delta') * (method === 'reverse' ? -1 : 1)
+      const qty = safe(delta * factor)
+      let amount = map.amount
+        ? get('amount')
+          ? number('amount')
+          : null
+        : price == null
+          ? null
+          : safe(qty * price)
+      must(
+        amount == null || amount === 0 || Math.sign(amount) === Math.sign(qty),
+        '差異金額と数量の符号が一致しません。金額は不足を負にしてください',
+      )
+      const k = key(month, site, sku),
+        prev = table.get(k)
+      if (prev) {
+        duplicates++
+        must(cfg.sum, '月・営業所・商品が重複。加算できる訂正明細だけ「重複行を合算」を選択してください')
+        must(prev.name === name && prev.pack === pack, '同じ商品の名称または入数が不一致です')
+        amount = amount == null || prev.amount == null ? null : safe(prev.amount + amount)
+      }
+      table.set(k, { month, site, sku, name, pack, qty: safe((prev?.qty ?? 0) + qty), amount })
+    } catch (e) {
+      errorCount++
+      if (issues.length < 4) issues.push(i + 1 + '行目　' + e.message)
+    }
+  }
+  must(count, '見出しの下に明細がありません')
+  if (errorCount) throw Error(errorCount + '行を要確認。まだ取り込んでいません。\n' + issues.join('\n'))
+  return { role, table, count, duplicates, source: ctx.encoding === '合成データ' ? 'example' : 'local' }
+}
+export function merge(data, batch, append) {
+  const { role, table } = batch
+  const next = append ? new Map(data[role]) : new Map()
+  if (role === 'catalog')
+    must(
+      !data.inventory.size && !data.ledger.size,
+      'マスター変更時は明細をクリアしてから先に取り込んでください',
+    )
+  for (const [k, v] of table) {
+    must(!next.has(k), '読み込み済みの行と重複しています。追加を中止しました。')
+    next.set(k, v)
+  }
+  must(next.size <= 100000, '種類ごとに累計10万件までです')
+  return { ...data, [role]: next, source: batch.source }
+}
+
+export function profileKey(headers) {
+  return key(...headers.slice().sort())
+}
+export function savedConfig(cfg, headers, name) {
+  const fields = columns(cfg).flat()
+  return {
+    name,
+    signature: profileKey(headers),
+    role: cfg.role,
+    method: cfg.method,
+    base: cfg.base,
+    map: Object.fromEntries(fields.filter((k) => cfg.map[k]).map((k) => [k, cfg.map[k]])),
+  }
+}
+export function tableRows(batch) {
+  const { role, table } = batch
+  const cols =
+    role === 'inventory'
+      ? ['month', 'site', 'sku', 'name', 'qty', 'amount', 'pack']
+      : role === 'catalog'
+        ? ['sku', 'name', 'price', 'pack']
+        : ['id', 'month', 'kind', 'site', 'dest', 'sku', 'done', 'posted']
+  return [
+    cols.map((k) => (k === 'qty' ? '差異数量（バラ）' : labels[k])),
+    ...Array.from(table.values(), (r) => cols.map((k) => r[k] ?? '')),
+  ]
+}
+function monthNo(s) {
+  return +s.slice(0, 4) * 12 + Number(s.slice(5))
+}
+const plus = (n) => (n > 0 ? '+' + n : String(n))
+function skuRoot(name) {
+  return norm(name).replace(/\d+(?:kg|g|ml|l|本|袋|個|枚)/g, '')
+}
+export function evaluate(data, month, site) {
+  const current = [],
+    year = [],
+    stats = new Map(),
+    months = new Set(),
+    latest = monthNo(month)
+  let gross = 0,
+    net = 0,
+    priced = 0
+  for (const row of data.inventory.values()) {
+    const age = latest - monthNo(row.month)
+    if (age < 0 || age >= 12 || (site && site !== row.site)) continue
+    months.add(row.month)
+    if (!row.qty && !row.amount) continue
+    if (row.qty) year.push(row)
+    if (!age) {
+      current.push(row)
+      if (row.amount != null) {
+        gross += Math.abs(row.amount)
+        net += row.amount
+        priced++
+      }
+    }
+    if (!row.qty) continue
+    const s = stats.get(row.sku) || {
+      sku: row.sku,
+      name: row.name,
+      n: 0,
+      sites: new Set(),
+      months: new Set(),
+      recent: 0,
+    }
+    s.n++
+    s.sites.add(row.site)
+    s.months.add(row.month)
+    if (age < 3) s.recent++
+    stats.set(row.sku, s)
+  }
+  const ranked = [...stats.values()].sort(
+    (a, b) =>
+      b.n - a.n ||
+      b.sites.size - a.sites.size ||
+      b.months.size - a.months.size ||
+      a.sku.localeCompare(b.sku, 'ja'),
+  )
+  const rank = (s) => [s.sku, s.name, s.n, s.sites.size, s.months.size]
+  const top = ranked.slice(0, 30).map(rank)
+  const priority =
+    months.size >= 3
+      ? [...ranked]
+          .sort((a, b) => b.n + b.recent - a.n - a.recent)
+          .slice(0, 30)
+          .map((s) => [...rank(s), s.n + s.recent])
+      : []
+  const similar = [],
+    bucket = new Map(),
+    recurring = new Map()
+  for (const v of year) {
+    const k = key(v.site, v.sku, v.qty)
+    recurring.set(k, (recurring.get(k) || 0) + 1)
+  }
+  // Keep one representative counterpart per row, avoiding a quadratic cross join.
+  for (const v of current) {
+    const { site: b, sku, name, qty, pack } = v
+    if (!qty) continue
+    if (pack > 1 && qty % pack === 0)
+      similar.push(['ケース単位', sku, name, b, qty, Math.abs(qty / pack) + 'ケース分'])
+    const n = recurring.get(key(b, sku, qty))
+    if (n >= 3) similar.push(['反復', sku, name, b, qty, n + 'か月同じ数量'])
+    const pair = (type, id) => {
+      const other = bucket.get(key(type, id, -qty))
+      if (other && (type === '営業所間' ? other.site !== b : other.sku !== sku && other.name !== name))
+        similar.push([
+          type,
+          sku,
+          name,
+          b,
+          qty,
+          (type === '営業所間' ? other.site : other.sku + ' ' + other.name) + ' ' + plus(-qty),
+        ])
+      bucket.set(key(type, id, qty), v)
+    }
+    pair('営業所間', sku)
+    const root = skuRoot(name)
+    if (root && root !== norm(name)) pair('規格違い', key(b, root))
+  }
+  const ledger = []
+  for (const t of data.ledger.values()) {
+    if (t.month !== month || (site && t.site !== site && t.dest !== site)) continue
+    const q = (t.done - t.posted) * (['売上', '移動'].includes(t.kind) ? -1 : 1)
+    const a = data.inventory.get(key(month, t.site, t.sku)),
+      b = t.dest && data.inventory.get(key(month, t.dest, t.sku))
+    const match =
+      !a || (t.dest && !b)
+        ? '明細不足'
+        : !q
+          ? '計上済み'
+          : a.qty === q && (!t.dest || b.qty === -q)
+            ? '数量一致'
+            : '要確認'
+    ledger.push([
+      match,
+      t.id,
+      t.kind,
+      t.sku,
+      t.site,
+      plus(q),
+      a?.qty ?? '不明',
+      t.dest,
+      t.dest ? plus(-q) : '',
+      t.dest ? (b?.qty ?? '不明') : '',
+    ])
+  }
+  const money = current.length && priced === current.length && Number.isSafeInteger(gross)
+  return {
+    current,
+    top,
+    priority,
+    similar,
+    ledger,
+    months: months.size,
+    net: money ? net : null,
+    gross: money ? gross : null,
+    hidden: money ? gross - Math.abs(net) : null,
+  }
+}

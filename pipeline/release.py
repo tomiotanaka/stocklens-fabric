@@ -5,7 +5,7 @@ root=Path(__file__).resolve().parents[1]
 out=root/'release'
 out.mkdir(exist_ok=True)
 notices='\n\n'.join(name+'\n'+(root/'node_modules'/name/'LICENSE').read_text()
-                    for name in ('react','react-dom','scheduler','lucide-react'))
+                    for name in ('react','react-dom','scheduler','lucide-react','fflate','papaparse'))
 ids=root/'artifacts/dashboard/ids.json'
 private=list(json.loads(ids.read_text()).values()) if ids.exists() else []
 def check(name,raw):
@@ -22,6 +22,7 @@ files=['.gitignore','package.json','package-lock.json','vite.config.js','index.h
        'docs/DASHBOARD.md','docs/DECISIONS.md','fabric/StockLens-transfer.dax']
 files+=['src/'+s for s in 'fabric.jsx fabricResults.js fabricRecord.json adaptive.js experiment.js experiments.jsx variants.json benchmark.json performance.jsx scenario.js diagnosis.js explain.jsx assistant.jsx charts.jsx data.js dialogs.jsx documents.js documents.json forecast.js improvements.jsx insights.js ledger.jsx main.jsx packed.json predictions.jsx similar.jsx style.css sync.jsx tables.jsx'.split()]
 files+=['pipeline/'+s for s in 'operations.py check_operations.py prepare_ledger.py ledger_import.py replay_check.py test_operations.py cloud_rules.py cloud_audit.py cloud_experiments.py test_cloud.py repeat.py replicates.json variants.py score_variants.mjs verify_variants.py measurement.py check_diagnosis.py analysis.py check_candidates.py check_detail.py check_documents.py check_prediction.py check_selection.py dashboard.py documents.py expected.json fabric_sync.py forecast_audit.mjs generate.py prepare_detail.py release.py requirements.txt run.py seed.json test_sync.py verify.py'.split()]
+files+=['docs/IMPORT.md','src/importer.jsx','src/importer.css','src/importFiles.js','src/importModel.js','src/importSamples.js','import.test.js']
 files+=['operations.test.js','cloud.test.js','variants.test.js','analysis.test.js','data.test.js','fabric.test.js','insights.test.js','selection.test.js']
 tmp=out/'source.tmp'
 with zipfile.ZipFile(tmp,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
@@ -29,7 +30,9 @@ with zipfile.ZipFile(tmp,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
         raw=(root/name).read_bytes()
         check(name,raw)
         z.writestr('StockLens/'+name,raw)
-    z.writestr('StockLens/README.md',(root/'docs/REPRODUCE.md').read_bytes())
+    readme=(root/'README.md').read_bytes()
+    check('README.md',readme)
+    z.writestr('StockLens/README.md',readme)
     z.writestr('StockLens/THIRD_PARTY_NOTICES.txt',notices)
 tmp.replace(out/'StockLens-source.zip')
 print('Verified',len(files)+3,'source entries')

@@ -9,9 +9,11 @@
     "demo": "vite build --mode publicdemo --outDir artifacts/demo"
   },
   "dependencies": {
+    "fflate": "0.8.4",
+    "lucide-react": "^0.566.0",
+    "papaparse": "5.7.2",
     "react": "^19.2.3",
-    "react-dom": "^19.2.3",
-    "lucide-react": "^0.566.0"
+    "react-dom": "^19.2.3"
   },
   "devDependencies": {
     "vite": "^7.3.0",
