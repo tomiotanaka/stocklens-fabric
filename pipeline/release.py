@@ -25,6 +25,8 @@ files+=['pipeline/'+s for s in 'operations.py check_operations.py prepare_ledger
 files+=['docs/IMPORT.md','src/importer.jsx','src/importer.css','src/importFiles.js','src/importModel.js','src/importSamples.js','import.test.js']
 files+=['operations.test.js','cloud.test.js','variants.test.js','analysis.test.js','data.test.js','fabric.test.js','insights.test.js','selection.test.js']
 files+=['src/reconcile.js','src/importFabric.jsx','pipeline/import_bridge.py','pipeline/model_kit.py','pipeline/test_import_bridge.py','fabric/StockLens-import.dax']
+files+=['src/'+s for s in 'reviewPanel.jsx review.css reviews.js reviewDemo.js controlStats.json reviewStats.json'.split()]
+files+=['reviews.test.js','pipeline/review_audit.py','pipeline/review_score.mjs','pipeline/review_bridge.py','pipeline/test_review_bridge.py','docs/REVIEWS.md']
 tmp=out/'source.tmp'
 with zipfile.ZipFile(tmp,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
     for name in files+['docs/REPRODUCE.md']:

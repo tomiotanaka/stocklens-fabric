@@ -3,6 +3,7 @@ import {Choice} from './experiments'
 import {methods,descriptions} from './adaptive'
 import {Analysis,LocalAnalysis} from './explain'
 import {cohorts} from './diagnosis'
+import {DemoReview} from './reviewPanel'
 import React,{useState,useEffect} from 'react'
 import {catalog,offices,summary,label,num,pct,yen} from './data'
 import {outlook,tally,models} from './forecast'
@@ -60,6 +61,7 @@ export function Predictions({m,b,detail,select,go,audit,setAudit}){
  <button aria-pressed={audit} onClick={()=>setAudit(true)}>的中率・外れた理由</button>
  <button onClick={()=>go('variants')}>1,500万明細の比較</button>
  <button onClick={()=>go('savings')}>時間と人件費を試算</button></div>
+ {!audit&&<DemoReview m={m} b={b} forecast/>}
  {cloud&&<div className="sourceLine">Fabricで計算済み · この営業所の5方式の順位と月別成績を照合済み</div>}
  {audit?<>
  {b>=0&&<div className="choice"><b>毎月見直し　{v.review.hits} / {v.size}件（{rate(v.review.hits,v.size)}）</b>

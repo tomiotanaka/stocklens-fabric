@@ -1,3 +1,4 @@
+import {DemoReview} from './reviewPanel'
 import React,{useMemo,useState} from 'react'
 import {Search,ArrowRight} from 'lucide-react'
 import {catalog,offices,label,num,operationSource,operations} from './data'
@@ -30,6 +31,7 @@ export function Ledger({m,b,detail,draft,matched=false}){
   <button aria-pressed={mode==='数量一致'} onClick={()=>{select('数量一致');setKind(-1);setTerm('');more(20)}}>数量一致 <b>{num(all.filter(x=>x.match==='数量一致').length)}件</b></button>
   <button aria-pressed={mode==='要確認'} onClick={()=>{select('要確認');setKind(-1);setTerm('');more(20)}}>要確認 <b>{num(all.filter(x=>x.match==='要確認').length)}件</b></button>
  </div>
+ <DemoReview m={m} b={b} results={filtered}/>
  <div className="kinds">{['全種類',...types].map((k,j)=><button key={k} aria-pressed={kind===j-1} onClick={()=>{setKind(j-1);more(20)}}>{k}<b>{j?results.filter(x=>x.k===j-1).length:results.length}</b></button>)}</div>
  <p className="caption">月末時点の実績と帳簿の差を、商品・営業所ごとに合算します。移動は両拠点で数量と符号が合う場合だけ「数量一致」です。返品は顧客からの返品を指します。原因の確定には現物と原票の確認が必要です。</p>
  {filtered.slice(0,n).map(d=><article className="paper" key={d.id}>

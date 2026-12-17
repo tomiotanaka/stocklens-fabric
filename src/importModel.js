@@ -484,11 +484,10 @@ export function evaluate(data, month, site) {
   )
   const rank = (s) => [s.sku, s.name, s.n, s.sites.size, s.months.size]
   const top = ranked.slice(0, 30).map(rank)
-  const priority =
+  const priorityPool =
     months.size >= 3
       ? [...ranked]
           .sort((a, b) => b.n + b.recent - a.n - a.recent)
-          .slice(0, 30)
           .map((s) => [...rank(s), s.n + s.recent])
       : []
   const similar = [],
@@ -537,7 +536,8 @@ export function evaluate(data, month, site) {
     mixedPrices,
     beforeGross: Number.isSafeInteger(beforeGross) ? beforeGross : null,
     top,
-    priority,
+    priority: priorityPool.slice(0, 30),
+    priorityPool,
     similar,
     ledger,
     months: months.size,

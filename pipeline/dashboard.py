@@ -77,7 +77,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get_content_type()!='application/json':
             return self.reply(code=415)
         try:
-            from import_bridge import execute
+            if self.path=="/api/review-check":
+                from review_bridge import execute
+            else:
+                from import_bridge import execute
             length=int(self.headers.get('Content-Length','0'))
             if not 0<length<=262144:return self.reply(code=413)
             rows=json.loads(self.rfile.read(length))
@@ -122,7 +125,7 @@ class Handler(BaseHTTPRequestHandler):
         global pending,client
         if not self.valid():return self.reply(code=403)
         if self.path!='/callback' and self.headers.get('Origin')!=BASE:return self.reply(code=403)
-        if self.path=='/api/import-check':return self.import_query()
+        if self.path in ('/api/import-check','/api/review-check'):return self.import_query()
         if self.path=='/api/disconnect':
             global bridge_auth
             bridge_auth=None

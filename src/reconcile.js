@@ -42,7 +42,7 @@ function residual(g) {
   return n
 }
 const plus = (n) => (n > 0 ? '+' + n : String(n))
-export function reconcile(data, month, site = '') {
+export function reconcile(data, month, site = '', details = false) {
   const { movements } = groupBalances(data, month)
   return movements
     .filter(({ t }) => !site || t.site === site || t.dest === site)
@@ -80,6 +80,7 @@ export function reconcile(data, month, site = '') {
         left(a),
         b ? left(b) : '',
         t.unit || '個',
+        ...(details ? [t.done,t.posted] : []),
       ]
     })
 }

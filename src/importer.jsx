@@ -1,3 +1,6 @@
+import {reconcile as reviewLedger} from './reconcile'
+import { ReviewPanel } from './reviewPanel'
+import { reviewRows, queue, states } from './reviews'
 import React, { useState, useMemo, useRef } from 'react'
 import { FileUp, Download, ArrowRight, ShieldCheck, FileSpreadsheet, Trash2 } from 'lucide-react'
 import { textBook, readBook, toCSV } from './importFiles'
@@ -457,7 +460,7 @@ function Config({ rows, idx, headers, book, data, commit, profiles, store }) {
   )
 }
 const fmt = (n) => (n == null ? '—' : n.toLocaleString('ja-JP') + '円')
-function Results({ data, guided }) {
+function Results({ data, guided, marks, update, company }) {
   const [months, sites] = useMemo(() => {
     const rows = Array.from(data.inventory.values())
     return [
@@ -471,6 +474,21 @@ function Results({ data, guided }) {
     [term, search] = useState(''),
     [limit, more] = useState(30)
   const r = useMemo(() => evaluate(data, month, site), [data, month, site])
+  const all = useMemo(() => reviewRows([company,data.source], month, reviewLedger(data,month,'',true)), [data, month, company])
+  const rows = useMemo(() => site ? all.filter(d=>d.row[4]===site || d.row[7]===site) : all,[all,site])
+  function follow(d) {
+    const [y,m] = month.split('-').map(Number)
+    const next = new Date(Date.UTC(y,m,1)).toISOString().slice(0,7)
+    return next+' の同一商品差異　'+[d.row[4],d.row[7]].filter(Boolean).map(branch=>{
+      const record = data.inventory.get(JSON.stringify([next,branch,d.sku]))
+      return branch+' '+(record ? displayQty(record.qty,record.unit)+record.unit : '明細なし')
+    }).join(' ／ ')
+  }
+  const reviewed = useMemo(() => {
+    const pool = new Map(r.priorityPool.map(item=>[item[0],item]))
+    return queue(r.priority.map(item=>item[0]),rows.filter(d=>pool.has(d.sku)),marks)
+      .map(({sku,doc})=>[...pool.get(sku),doc?states[marks.get(doc.key)[0]]:'発生履歴'])
+  },[r,rows,marks])
   const report = useMemo(
     () => ({
       items: [
@@ -502,9 +520,9 @@ function Results({ data, guided }) {
       ],
       next: [
         '翌月の点検候補',
-        ['商品コード', '商品名', '発生回数', '拠点数', '発生月数', '優先点'],
-        r.priority,
-        '3か月分以上で表示。過去12か月の発生回数に直近3か月の回数を加点した参考順位です。欠けた月の補完やFabricでの予測は行いません。',
+        ['商品コード', '商品名', '発生回数', '拠点数', '発生月数', '優先点', '確認順の根拠'],
+        reviewed,
+        '3か月分以上で表示。過去12か月の発生回数に直近3か月の回数を加点。履歴のある未対応・原票待ちの商品を最大3品先頭にします。欠けた月の補完やFabricでの予測は行いません。',
       ],
       docs: [
         '伝票照合',
@@ -529,7 +547,7 @@ function Results({ data, guided }) {
         '残差は棚卸し差異から同じ月・拠点・商品の未計上合計を引いた数量です。移動は両側を確認します。複数伝票の合計は各行に再掲しています。重複集計せず、原票で確認してください。',
       ],
     }),
-    [r, site],
+    [r, site, reviewed],
   )
   const [label, head, values, note] = report[tab]
   const matches = useMemo(
@@ -675,6 +693,7 @@ function Results({ data, guided }) {
                 : '該当する明細がありません。対象月と営業所を確認してください。'}
           </p>
         )}
+        {tab === 'docs' && <ReviewPanel key={month+site} {...{all,rows,marks,update,month,follow}}/>}
         {matches.length > limit && (
           <button className="link" onClick={() => more(limit + 50)}>
             続きを表示
@@ -688,6 +707,7 @@ export function Importer() {
   const [data, setData] = useState(emptyData),
     [book, setBook] = useState(null),
     [allProfiles, setProfiles] = useState(load)
+  const [marks, update] = useState(new Map())
   const [company, selectCompany] = useState('')
   const [adding, createCompany] = useState(false)
   const [draft, rename] = useState('')
@@ -696,6 +716,7 @@ export function Importer() {
   if (company && !companies.includes(company)) companies.push(company)
   const profiles = allProfiles.filter((p) => (p.company || '') === company)
   function switchTo(value) {
+    update(new Map())
     setData(emptyData())
     selectCompany(value)
     createCompany(false)
@@ -716,6 +737,7 @@ export function Importer() {
         if (k === 'inventory' && scenario?.method) cfg.method = scenario.method
         next = merge(next, convert(rows, 0, cfg, b, next), false)
       }
+      update(new Map())
       setData(next)
       rev((n) => n + 1)
       guide(true)
@@ -874,6 +896,7 @@ export function Importer() {
                     className="secondary"
                     onClick={() => {
                       guide(false)
+                      update(new Map())
                       setData(emptyData())
                       confirm(false)
                       tell('取り込んだデータを消去しました。')
@@ -969,7 +992,7 @@ export function Importer() {
             {message && <p role="status">{message}</p>}
           </section>
           {data.inventory.size > 0 ? (
-            <Results key={version} data={data} guided={guided} />
+            <Results {...{marks,update,company}} key={version} data={data} guided={guided} />
           ) : (
             <div className="imSteps">
               {[

@@ -1,0 +1,136 @@
+{
+  "scores": {
+    "amount": 3247,
+    "long": 10451,
+    "signal": 10451,
+    "review": 10451
+  },
+  "swaps": {
+    "signal": 0,
+    "review": 0
+  },
+  "groups": [
+    {
+      "key": "base",
+      "sites": 4,
+      "delta": -46,
+      "changed": 710,
+      "baseline": 107,
+      "selected": 61
+    },
+    {
+      "key": "weighted",
+      "sites": 27,
+      "delta": -8,
+      "changed": 1295,
+      "baseline": 119,
+      "selected": 111
+    },
+    {
+      "key": "long",
+      "sites": 69,
+      "delta": 0,
+      "changed": 0,
+      "baseline": 0,
+      "selected": 0
+    }
+  ],
+  "checks": [
+    {
+      "name": "実際の計上漏れ",
+      "truth": true,
+      "source": true,
+      "both": true,
+      "single": true
+    },
+    {
+      "name": "計上漏れと別の紛失",
+      "truth": true,
+      "source": false,
+      "both": false,
+      "single": false
+    },
+    {
+      "name": "片側だけ一致",
+      "truth": false,
+      "source": true,
+      "both": false,
+      "single": false
+    },
+    {
+      "name": "取消伝票と無関係な過不足",
+      "truth": false,
+      "source": true,
+      "both": true,
+      "single": true
+    },
+    {
+      "name": "二重取込と別の棚卸誤り",
+      "truth": false,
+      "source": true,
+      "both": true,
+      "single": false
+    },
+    {
+      "name": "複数伝票の計上漏れ",
+      "truth": true,
+      "source": true,
+      "both": true,
+      "single": false
+    },
+    {
+      "name": "入庫側が欠損",
+      "truth": true,
+      "source": true,
+      "both": false,
+      "single": false
+    },
+    {
+      "name": "逆符号",
+      "truth": false,
+      "source": false,
+      "both": false,
+      "single": false
+    }
+  ],
+  "matrix": [
+    {
+      "tp": 3,
+      "fp": 3,
+      "fn": 1,
+      "tn": 1
+    },
+    {
+      "tp": 2,
+      "fp": 2,
+      "fn": 2,
+      "tn": 2
+    },
+    {
+      "tp": 1,
+      "fp": 1,
+      "fn": 3,
+      "tn": 3
+    }
+  ],
+  "holdout": [
+    {
+      "tp": 175,
+      "fp": 80,
+      "fn": 19,
+      "tn": 726
+    },
+    {
+      "tp": 146,
+      "fp": 8,
+      "fn": 48,
+      "tn": 798
+    },
+    {
+      "tp": 125,
+      "fp": 8,
+      "fn": 69,
+      "tn": 798
+    }
+  ]
+}
