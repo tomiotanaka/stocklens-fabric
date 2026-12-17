@@ -1,0 +1,67 @@
+-- Select and run one EVALUATE block at a time. Requires StockLens-detail.dax measures.
+
+-- 2026-08 branch net and gross
+EVALUATE
+VAR T=SUMMARIZECOLUMNS('明細'[branch],TREATAS({59},'明細'[period]),
+  "sn",[純差異額],"ga",[絶対差異額],"nn",[差異品目数])
+RETURN SELECTCOLUMNS(T,"b",'明細'[branch],"s",[sn],"g",[ga],"n",[nn],
+ "pos",DIVIDE([ga]+[sn],2),"neg",DIVIDE([ga]-[sn],2),
+ "covered",[ga]-ABS([sn]),"flag",IF([ga]>0 && ABS([sn])*100<=[ga],1,0))
+ORDER BY [b]
+
+-- 2026-06 through 2026-08 recurrence
+EVALUATE
+VAR F=FILTER(SUMMARIZECOLUMNS('明細'[branch],'明細'[sku],
+ FILTER(ALL('明細'[period]),'明細'[period]>=57 && '明細'[period]<60),
+ "freq",[差異品目数]),[freq]=3)
+RETURN SELECTCOLUMNS(F,"b",'明細'[branch],"i",'明細'[sku]) ORDER BY [b],[i]
+
+-- 2026-08 historical top 30 hit counts
+EVALUATE
+VAR Cut=59
+VAR NetRows=SUMMARIZECOLUMNS('明細'[branch],'明細'[sku],'明細'[code],'明細'[period],
+ TREATAS({0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99},'明細'[branch]), FILTER(ALL('明細'[period]),'明細'[period]<=Cut),
+ "netv",SUM('明細'[amount]))
+VAR F=FILTER(NetRows,[netv]<>0)
+VAR G=GROUPBY(F,'明細'[branch],'明細'[sku],'明細'[code],
+ "hh",SUMX(CURRENTGROUP(),IF('明細'[period]<Cut,1,0)),
+ "yy",SUMX(CURRENTGROUP(),IF('明細'[period]<Cut && '明細'[period]>=Cut-12,1,0)),
+ "rr",SUMX(CURRENTGROUP(),IF('明細'[period]<Cut && '明細'[period]>=Cut-3,1,0)),
+ "six",SUMX(CURRENTGROUP(),IF('明細'[period]<Cut && '明細'[period]>=Cut-6,1,0)),
+ "ss",SUMX(CURRENTGROUP(),IF(Cut-'明細'[period]>=11 && MOD(Cut-'明細'[period]+1,12)<=2,1,0)),
+ "outcome",SUMX(CURRENTGROUP(),IF('明細'[period]=Cut,1,0)))
+VAR ScopeRows=SELECTCOLUMNS(GENERATESERIES(0,99),"b",[Value])
+RETURN GENERATE(ScopeRows,
+ VAR SiteId=[b]
+ VAR P=FILTER(G,'明細'[branch]=SiteId && [hh]>0)
+ VAR L0=TOPN(30,P,[hh],DESC,[yy],DESC,'明細'[code],ASC)
+ VAR L1=TOPN(30,P,[hh]+[rr],DESC,[yy],DESC,'明細'[code],ASC)
+ VAR L2=TOPN(30,P,[yy],DESC,[yy],DESC,'明細'[code],ASC)
+ VAR L3=TOPN(30,P,[ss],DESC,[yy],DESC,'明細'[code],ASC)
+ VAR L4=TOPN(30,P,[six]+2*[rr],DESC,[yy],DESC,'明細'[code],ASC)
+ RETURN ROW("m0",SUMX(L0,[outcome])+0,"m1",SUMX(L1,[outcome])+0,"m2",SUMX(L2,[outcome])+0,"m3",SUMX(L3,[outcome])+0,"m4",SUMX(L4,[outcome])+0)) ORDER BY [b]
+
+-- 2026-09 top 30 for each branch and method
+EVALUATE
+VAR Cut=60
+VAR NetRows=SUMMARIZECOLUMNS('明細'[branch],'明細'[sku],'明細'[code],'明細'[period],
+ TREATAS({0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99},'明細'[branch]), FILTER(ALL('明細'[period]),'明細'[period]<=Cut),
+ "netv",SUM('明細'[amount]))
+VAR F=FILTER(NetRows,[netv]<>0)
+VAR G=GROUPBY(F,'明細'[branch],'明細'[sku],'明細'[code],
+ "hh",SUMX(CURRENTGROUP(),IF('明細'[period]<Cut,1,0)),
+ "yy",SUMX(CURRENTGROUP(),IF('明細'[period]<Cut && '明細'[period]>=Cut-12,1,0)),
+ "rr",SUMX(CURRENTGROUP(),IF('明細'[period]<Cut && '明細'[period]>=Cut-3,1,0)),
+ "six",SUMX(CURRENTGROUP(),IF('明細'[period]<Cut && '明細'[period]>=Cut-6,1,0)),
+ "ss",SUMX(CURRENTGROUP(),IF(Cut-'明細'[period]>=11 && MOD(Cut-'明細'[period]+1,12)<=2,1,0)),
+ "outcome",SUMX(CURRENTGROUP(),IF('明細'[period]=Cut,1,0)))
+VAR ScopeRows=SELECTCOLUMNS(GENERATESERIES(0,99),"b",[Value])
+RETURN GENERATE(ScopeRows,
+ VAR SiteId=[b]
+ VAR P=FILTER(G,'明細'[branch]=SiteId && [hh]>0)
+ VAR L0=TOPN(30,P,[hh],DESC,[yy],DESC,'明細'[code],ASC)
+ VAR L1=TOPN(30,P,[hh]+[rr],DESC,[yy],DESC,'明細'[code],ASC)
+ VAR L2=TOPN(30,P,[yy],DESC,[yy],DESC,'明細'[code],ASC)
+ VAR L3=TOPN(30,P,[ss],DESC,[yy],DESC,'明細'[code],ASC)
+ VAR L4=TOPN(30,P,[six]+2*[rr],DESC,[yy],DESC,'明細'[code],ASC)
+ RETURN UNION(SELECTCOLUMNS(L0,"m",0,"i",'明細'[sku],"c",'明細'[code],"h",[hh],"y",[yy],"r",[rr],"e",[ss],"x",[six],"v",[hh]),SELECTCOLUMNS(L1,"m",1,"i",'明細'[sku],"c",'明細'[code],"h",[hh],"y",[yy],"r",[rr],"e",[ss],"x",[six],"v",[hh]+[rr]),SELECTCOLUMNS(L2,"m",2,"i",'明細'[sku],"c",'明細'[code],"h",[hh],"y",[yy],"r",[rr],"e",[ss],"x",[six],"v",[yy]),SELECTCOLUMNS(L3,"m",3,"i",'明細'[sku],"c",'明細'[code],"h",[hh],"y",[yy],"r",[rr],"e",[ss],"x",[six],"v",[ss]),SELECTCOLUMNS(L4,"m",4,"i",'明細'[sku],"c",'明細'[code],"h",[hh],"y",[yy],"r",[rr],"e",[ss],"x",[six],"v",[six]+2*[rr]))) ORDER BY [b],[m],[v] DESC,[y] DESC,[c]

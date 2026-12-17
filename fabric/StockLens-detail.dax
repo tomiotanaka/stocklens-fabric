@@ -1,0 +1,20 @@
+// 新規モデルだけで DEFINE を適用。既存の明細モデルは EVALUATE 以降を実行する。
+DEFINE
+ MEASURE '明細'[元明細数] = COUNTROWS('明細')
+ MEASURE '明細'[純差異額] = SUM('明細'[amount])
+ MEASURE '明細'[差異品目数] =
+  VAR T=SUMMARIZE('明細','明細'[period],'明細'[branch],'明細'[sku],"N",SUM('明細'[amount]))
+  RETURN COUNTROWS(FILTER(T,[N]<>0))+0
+ MEASURE '明細'[絶対差異額] =
+  VAR T=SUMMARIZE('明細','明細'[period],'明細'[branch],'明細'[sku],"N",SUM('明細'[amount]))
+  RETURN SUMX(T,ABS([N]))
+ MEASURE '明細'[在庫延べ品目] = SUMX(SUMMARIZE('明細','明細'[branch],'明細'[period],"Cnt",MAX('明細'[items])),[Cnt])
+ MEASURE '明細'[差異率pct] = ROUND(100*DIVIDE([差異品目数],[在庫延べ品目]),2)
+
+EVALUATE
+SELECTCOLUMNS(
+ SUMMARIZECOLUMNS('明細'[period],"Lines",[元明細数],"Items",[在庫延べ品目],"Affected",[差異品目数],"Net",[純差異額],"Gross",[絶対差異額],"Rate",[差異率pct]),
+ "棚卸月",FORMAT(EDATE(DATE(2021,9,1),'明細'[period]),"yyyy/MM"),
+ "明細数",[Lines],"在庫品目数",[Items],"差異品目数",[Affected],
+ "差異率（％）",[Rate],"純差異額（円）",[Net],"絶対差異額（円）",[Gross])
+ORDER BY [棚卸月] DESC

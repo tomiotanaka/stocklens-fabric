@@ -1,0 +1,31 @@
+// 各 EVALUATE ブロックを1つずつ選択して実行する。
+EVALUATE UNION(
+ ROW("番号",1,"項目","元明細行数","結果",COUNTROWS('明細')),
+ ROW("番号",2,"項目","一意のID","結果",DISTINCTCOUNT('明細'[line_id])),
+ ROW("番号",3,"項目","数量","結果",SUM('明細'[qty])),
+ ROW("番号",4,"項目","差異額","結果",SUM('明細'[amount])),
+ ROW("番号",5,"項目","相殺前絶対額","結果",SUMX('明細',ABS('明細'[amount]))),
+ ROW("番号",6,"項目","商品番号合計","結果",SUM('明細'[sku])),
+ ROW("番号",7,"項目","行番号合計","結果",SUM('明細'[line_id])),
+ ROW("番号",8,"項目","金額検算","結果",SUMX('明細',MOD('明細'[line_id],1009)*'明細'[amount])),
+ ROW("番号",9,"項目","商品検算","結果",SUMX('明細',MOD('明細'[line_id],7919)*'明細'[sku]))
+) ORDER BY [番号]
+
+EVALUATE SUMMARIZECOLUMNS('明細'[period],"Lines",[元明細数],"Items",[在庫延べ品目],"Affected",[差異品目数],"Net",[純差異額],"Gross",[絶対差異額],"Rate",[差異率pct])
+ORDER BY '明細'[period] DESC
+
+EVALUATE SUMMARIZECOLUMNS('明細'[branch],'明細'[office_name],TREATAS({59},'明細'[period]),"Lines",[元明細数],"Items",[在庫延べ品目],"Affected",[差異品目数],"Net",[純差異額],"Gross",[絶対差異額],"Rate",[差異率pct])
+ORDER BY '明細'[branch] ASC
+
+EVALUATE
+VAR T = SUMMARIZECOLUMNS('明細'[period],'明細'[branch],"Lines",[元明細数],"Items",[在庫延べ品目],"Affected",[差異品目数],"Net",[純差異額],"Gross",[絶対差異額],"Rate",[差異率pct])
+VAR W = ADDCOLUMNS(T,"w1",1+MOD(('明細'[period]*100+'明細'[branch]+1)*7919,65521),"w2",1+MOD(('明細'[period]*100+'明細'[branch]+1)*1009,65519))
+RETURN UNION(
+ ROW("項目","営業所×月","合計",COUNTROWS(W),"照合1",MINX(W,[Lines]),"照合2",MAXX(W,[Lines])),
+ ROW("項目","Lines","合計",SUMX(W,[Lines]),"照合1",SUMX(W,[w1]*[Lines]),"照合2",SUMX(W,[w2]*[Lines])),
+ ROW("項目","Items","合計",SUMX(W,[Items]),"照合1",SUMX(W,[w1]*[Items]),"照合2",SUMX(W,[w2]*[Items])),
+ ROW("項目","Affected","合計",SUMX(W,[Affected]),"照合1",SUMX(W,[w1]*[Affected]),"照合2",SUMX(W,[w2]*[Affected])),
+ ROW("項目","Net","合計",SUMX(W,[Net]),"照合1",SUMX(W,[w1]*[Net]),"照合2",SUMX(W,[w2]*[Net])),
+ ROW("項目","Gross","合計",SUMX(W,[Gross]),"照合1",SUMX(W,[w1]*[Gross]),"照合2",SUMX(W,[w2]*[Gross])),
+ ROW("項目","Rate","合計",SUMX(W,ROUND([Rate]*100,0)),"照合1",SUMX(W,[w1]*ROUND([Rate]*100,0)),"照合2",SUMX(W,[w2]*ROUND([Rate]*100,0)))
+)

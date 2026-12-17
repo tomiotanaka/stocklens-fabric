@@ -1,0 +1,133 @@
+# StockLens を試す
+
+食品卸の棚卸しを題材にした個人開発用デモです。商品・拠点とすべての取引は合成した見本です。会社のデータ、顧客情報、接続先設定、認証情報を同梱していません。
+
+## 配布物とデータの流れ
+
+公開デモの「ソースと再現手順」から入手できるZIPです。デモは静的HTMLで動きます。集計値と伝票は架空の見本で、Microsoftへの認証や組織のネットワークは不要です。ソースから単体版を生成するときは `npm ci` → `npm run demo` を実行してください。接続版と同じデータを用いますが、クラウドへの更新機能はありません。
+
+- [集計メジャー](../fabric/StockLens-detail.dax) と [伝票照合DAX全文](../fabric/StockLens-transfer.dax) はPower BI用です。後者は2026年8月が対象です。
+- [月別取得](../pipeline/fabric_sync.py) は100営業所×500行の1か月分を1回のDAXで取得します。訂正の相殺後は最大49,254行。月ごとに営業所と商品順で並べたキー・数量からSHA-256を取り、[記録](../src/benchmark.json) に保存しています。
+- [独立したSQLによる検算](../pipeline/check_operations.py) は元のParquetから同じ60個のSHA-256を作り直します。照合対象は差異が残る2,800,460件です。1か月が大きくなる場合は、月内を営業所範囲で分ける必要があります。
+- [計測比較](../pipeline/replay_check.py) の比較対象には全営業所の `sites` が含まれます。翌月の候補は `lists`、過去の成績は `scores`、選択した方式は `choices`、連続差異は `repeat` です。計測6回の明細は `src/benchmark.json` の `replay.runs`、全計算1回分の結果は `src/fabricRecord.json` にあります。
+
+## 最短の試し方
+
+1. 配布用HTMLをブラウザで開く。Microsoft アカウントやネットワークは不要。ローカルファイルの保存機能が制限されるブラウザでは、HTMLがあるフォルダで `python3 -m http.server 8080 --bind 127.0.0.1` を実行し、ループバックで開く。
+2. 2026年8月・全営業所の「伝票照合」で「数量一致」を選ぶ。伝票 T72012 の福岡と大阪を比較し、大阪側の商品を押す。原因候補から対策登録画面へ進める。未計上分は同じ月・拠点・商品で合算する。数量一致は原因確定を意味しない。
+3. 「翌月予測」で順位の決め方を変更。「的中率・外れた理由」で全拠点の自動選択と全期間方式の差が−54件になることを確認。直近12か月方式の4営業所は−46件。釧路を押し、直近3か月に差異のない51件の選定根拠を開く。各月の比較には予測時点までの情報だけを使う。
+4. 「改善管理」で「全営業所」「検証例を見る」を選ぶ。名古屋と東京のごま油の差を確認し、4月に戻して観察中へ変わることを確認。対策の保存はブラウザ内に限定。
+5. 「効果試算」で全営業所を選び、年間700時間・126万円という仮定上の差を確認。導入後の作成を55分に変えると200時間・36万円の増加に変わる。初期値は実績ではない。
+6. 「Fabric検証」で全計算と再利用の各3回の中央値・範囲を比較。「6回の計測値と検算の範囲」を開く。下段には別計測の3回の集計時間、6,000組の一致、商品別60回の取得結果がある。単体版は元明細と同一性を確認した開発時の測定値を収録し、接続や再計測を行わない。
+7. 「5条件比較」で改善対策の見直し効果が＋279件、季節変動は0件と確認。営業所を指定して採用方式、選定点数、翌月候補30件を開く。通常画面に戻ると通常データの翌月予測に切り替わる。
+
+8. 「Fabric分析」で福岡営業所の差引額−1,250円と相殺で見えない額901,780円、全社の3か月連続482組を確認する。配布版にはFabricで取得して照合した記録を収録している。
+9. 「反復試験」で各条件3回の結果を確認。単独5方式と選び方4通りを比較する。「5条件比較」は初回の詳細なので、3回の平均と数値が異なる。
+
+## ソースから起動する
+
+Node.js 22.23.4、npm を使用。ソースには架空の集計済みファイルを含む。プロジェクト直下で実行する。
+
+```sh
+npm ci
+npm test
+npm run dev
+```
+
+開発サーバーの案内に従い、ローカルで開く。配布版の生成は `npm run demo`。出力は `artifacts/demo/index.html` の1本で、接続処理は無効。ブラウザでの検証に使った見本と別のMac上のFabric結果を比較するテストは、接続結果がなければ1件スキップされる。中身は React、React DOM、Scheduler、Lucide を使用。第三者ライセンスは THIRD_PARTY_NOTICES.txt を参照。
+
+## 生成と照合を再現する
+
+Python 3.13 と DuckDB 2.0.1、NumPy 2.5.5 を使用する。以下は合成データを作り直すので、作業用のコピーで実行する。乱数シード付きの生成器で、既存の集計に依存せず元明細を作れる。
+
+```sh
+python3.13 -m venv .venv
+.venv/bin/python -m pip install duckdb==2.0.1 numpy==2.5.5 requests
+.venv/bin/python pipeline/generate.py
+.venv/bin/python pipeline/documents.py
+.venv/bin/python pipeline/check_selection.py
+.venv/bin/python pipeline/check_diagnosis.py
+.venv/bin/python pipeline/check_documents.py
+.venv/bin/python pipeline/ledger_import.py
+.venv/bin/python pipeline/prepare_ledger.py
+.venv/bin/python pipeline/check_operations.py
+.venv/bin/python pipeline/check_candidates.py
+.venv/bin/python pipeline/check_detail.py
+node pipeline/forecast_audit.mjs
+.venv/bin/python pipeline/variants.py
+node pipeline/score_variants.mjs
+.venv/bin/python pipeline/verify_variants.py
+.venv/bin/python pipeline/repeat.py
+cmp artifacts/replicates.json pipeline/replicates.json
+.venv/bin/python -m unittest discover -s pipeline -p 'test_*.py'
+npm test
+```
+
+5条件の比較はネットワーク不要。variants.py が既存300万行の条件と追加4条件を処理し、artifacts/variants に中間ファイルを作る。score_variants.mjs は通常画面と同じ予測処理を実行。verify_variants.py が元明細から別のSQLで検算し、合格時だけ src/variants.json を置換する。検算は Python の assert を有効にして実行。開発時と同じ条件ならこれで元の JSON を再現できる。通常版の Fabric 更新では5条件の記録は変わらない。
+
+repeat.py は初回の5条件に独立した乱数の2組を追加する。合計は5条件×3回×300万行。生成した月別的中数が同梱のDAX入力と同一なら cmp は出力せず終了する。既存の検証記録は上書きしない。ここまではFabricに接続しない。
+
+check_selection.py は全営業所、3方式の選択と検証をSQLから再集計する。check_detail.py は2026年12月16日にクラウドで取得した照合値と比較する。いずれもクラウドへのアクセスは発生しない。生成データの一部には過不足の一致、棚札改善の検証例を設定した。datasets/scenarios.json は答え合わせ用で、予測ロジックは参照しない。
+
+さらに集計済みの src/packed.json も再生成する場合は Java 21 とローカルSparkを用意する。JAVA_HOME は自分の環境に合わせる。
+
+```sh
+.venv/bin/python -m pip install -r pipeline/requirements.txt
+.venv/bin/python pipeline/run.py
+.venv/bin/python pipeline/verify.py
+npm test
+```
+
+## 自分のFabric環境で照合する場合のみ
+
+1. [明細モデルの手順](DETAIL.md) に沿い `pipeline/prepare_detail.py` で明細とマスターを結合。Power Query Onlineで自分の非公開Blob上のParquetを取り込む。ファイル名や列の変更は行わずテーブル名を「明細」にする。`fabric/StockLens-detail.dax` の6メジャーを保存。クラウド側の料金とテナントの利用条件を事前に確認する。同じモデルに下記の手順で「伝票」を追加してから再分析する。
+2. Power BI の Execute Queries が有効で、対象モデルの読み取りとビルド権限が必要。自分のEntra環境にシングルテナントのネイティブアプリを作成。戻り先は http://localhost:8765/callback 。Power BI Serviceの委任権限 Dataset.Read.All を使う。クライアントシークレットは不要。上記の権限は本人が読めるモデルに適用される。組織全体の同意は行わない。
+3. `npm run build` と `.venv/bin/python -m pip install -r pipeline/requirements.txt` の後、`.venv/bin/python pipeline/dashboard.py` で起動。http://localhost:8765/ の初期設定欄にアプリID、テナントID、ワークスペースID、明細モデルIDの順で自分の識別子を入力。「Fabricから更新」を選び、本人としてサインインする。
+4. 取得した集計が揃うと表示が切り替わる。接続版の再分析では保存した伝票をDAXで明細と照合し、モデルに書き戻さない。実データを使う場合は、拠点の単位・棚卸日・伝票の符号・単価・商品コード・データ保護要件を設計し直すこと。100拠点、各月各拠点500行、3万SKUの架空データ向けの処理を含む。
+
+5. 「Fabricで再分析」で既存モデルに対し営業所別の相殺、連続差異、過去24か月の的中数、次月の30商品と採用方式を取得する。反復試験は同梱の合成データの月別的中数を一時的なDAXの表に渡す。モデルには書き込まない。成功時にだけ新しい結果を表示する。配布HTMLは再接続できない。
+6. 直接確認する場合は fabric/StockLens-analytics.dax の各 EVALUATE を1本ずつ実行する。最後は100拠点×5方式×30品の15,000行。動的な方式選択と反復試験のクエリは pipeline/cloud_rules.py にある。
+
+## 伝票照合と全社TOP30を検算する
+
+手元で上記の prepare_ledger.py を実行すると、架空の伝票72,016件を stocklens_ledger.parquet に書き出し、全件を読み戻す。check_operations.py は元の明細と伝票ファイルをDuckDBで集計し、別実装で作った結果と比較する。計上済みも含む伝票全件、営業所と月の6,000組、2023年8月から37か月の全社順位1,110枠を照合する。クラウドの記録がまだない場合は比較保留と表示する。
+
+### 伝票を取り込む（初回のみ、モデル編集者が実施）
+
+1. 合成伝票の生成後に `pipeline/ledger_import.py` を実行し、`artifacts/fabric-input/stocklens_ledger.pq` を生成する。7列の圧縮配列に連番を付けた固定見本。外部データ接続は不要。元の明細クエリは変更しない。
+2. [Power BI のモデル編集画面](https://learn.microsoft.com/en-us/power-bi/transform-model/service-edit-data-models) で「データの変換」→「データを取得」→「空のクエリ」を選び、テンプレートを上記ファイルの全文で置き換える。「次へ」で8列を確認し「伝票」と命名。すべて整数型。明細とのリレーションは作らず保存する。既に「伝票」がある場合は重複追加しない。
+3. 「明細」「伝票」が並んだら「実行方法」→「全期間を再計算」。最初に伝票ID順で8列を全件照合し、3か月単位で未計上分と棚卸数量を結合する。伝票の不足や改変、対象テーブルがない場合は更新せず、手元の値による代用もしない。伝票に含めるのは月まで。日付の日は表示用のローカルデータを使う。
+4. 必要なら `artifacts/fabric-input/ledger-august.dax` と `top-august.dax` をDAXクエリビューで1本ずつ実行する。`stocklens_ledger.parquet` は同じ8列をDuckDBで検算するためのファイル。
+
+- 成功の目安は8月1,205件中、未計上分あり171件、数量一致8件。T72012は福岡−11、大阪＋11。全期間で数量一致208件。8月までの全社12か月順位の先頭はFD10001、818回、100営業所、12か月、純額−18,480円。金額だけで原因は決めない。
+- 「全期間を再計算」は過去成績を使わずに再実行する。通常の再分析では保存した明細と選定ルールのハッシュが同じ場合だけ過去23か月の検算済み成績を利用し、最新月と次月候補は再計算する。照合不一致時は前回の表示を維持する。元の取込を変更したときは必ず先に「Fabricから更新」を行う。
+- 伝票の数量一致から改善案を開くと下書きになる。現物と原票の確認後に「対策を保存」を押した場合だけブラウザに記録する。
+
+### 6回の再分析を追試する
+
+「全期間を再計算」「Fabricで再分析」を交互に3組実行する。完了のたびに次のコマンドで、本人のローカル環境に合成データの分析結果だけを1回分ずつ保存する。設定や認証情報は不要。実行ごとにファイル名の数字を1から6に変更する。
+
+```sh
+.venv/bin/python -c "import json,pathlib;json.dump(json.loads(pathlib.Path('artifacts/dashboard/snapshot.json').read_text())['fabric']['audit'],open('run-1.json','x'))"
+```
+
+6回分を揃えたら `.venv/bin/python pipeline/replay_check.py run-{1,2,3,4,5,6}.json` を実行する（zsh / bash）。入力・ルール・分析結果の一致、実行順と時刻の重複を確認し、各区間の中央値、最小値、最大値と結果のSHA-256を出力する。開発時の実測は `src/benchmark.json` の `replay` に収録。実行時間は環境で変わる。
+
+## 構成
+
+```mermaid
+flowchart LR
+ A[架空明細とマスター] --> B[非公開 Blob]
+ B --> C[Power Query]
+ C --> D[Power BI 明細と伝票]
+ D --> E[DAXで相殺・月別の全社順位・連続差異・予測・採点]
+ E --> F[Macの読み取り用サーバー]
+ F --> G[StockLens]
+ K[合成15試行の月別的中数] --> L[DAXで方式を選択し比較]
+ L --> F
+ H[架空の伝票4種] --> C
+ D --> M[DAXで両拠点を照合]
+ M --> F
+ I[ローカルの集計済み見本] --> J[単体デモ]
+ H --> J
+```

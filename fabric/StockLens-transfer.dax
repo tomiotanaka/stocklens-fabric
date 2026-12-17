@@ -1,0 +1,22 @@
+EVALUATE
+VAR Docs=SELECTCOLUMNS(FILTER('伝票','伝票'[pm]>=59 && '伝票'[pm]<=59),"docID",'伝票'[docID]+0,"pm",'伝票'[pm]+0,"kindID",'伝票'[kindID]+0,"srcID",'伝票'[srcID]+0,"dstID",'伝票'[dstID]+0,"prodID",'伝票'[prodID]+0,"doneQty",'伝票'[doneQty]+0,"postedQty",'伝票'[postedQty]+0)
+VAR Flows=UNION(
+ SELECTCOLUMNS(Docs,"did",[docID],"destLeg",0,"joinKey",([pm]*100+[srcID])*30000+[prodID],
+ "movement",([doneQty]-[postedQty])*IF([kindID] IN {0,3},-1,1)),
+ SELECTCOLUMNS(FILTER(Docs,[kindID]=3),"did",[docID],"destLeg",1,"joinKey",([pm]*100+[dstID])*30000+[prodID],
+ "movement",[doneQty]-[postedQty]))
+VAR LegAmounts=GROUPBY(Flows,[joinKey],"expectedQty",SUMX(CURRENTGROUP(),[movement]))
+VAR RawBalances=SUMMARIZECOLUMNS('明細'[period],'明細'[branch],'明細'[sku],
+ FILTER(ALL('明細'[period]),'明細'[period]>=59 && '明細'[period]<=59),"observedQty",SUM('明細'[qty]))
+VAR Balances=SELECTCOLUMNS(RawBalances,"joinKey",('明細'[period]*100+'明細'[branch])*30000+'明細'[sku],"obs",[observedQty])
+VAR Joined=NATURALLEFTOUTERJOIN(Flows,NATURALLEFTOUTERJOIN(LegAmounts,Balances))
+VAR Pairs=GROUPBY(Joined,[did],
+ "a",SUMX(CURRENTGROUP(),IF([destLeg]=0,[expectedQty],0)),
+ "z",SUMX(CURRENTGROUP(),IF([destLeg]=1,[expectedQty],0)),
+ "u",SUMX(CURRENTGROUP(),IF([destLeg]=0,[obs]+0,0)),
+ "v",SUMX(CURRENTGROUP(),IF([destLeg]=1,[obs]+0,0)),
+ "activeDoc",MAXX(CURRENTGROUP(),IF([movement]<>0,1,0)),
+ "bothLegs",MINX(CURRENTGROUP(),IF([expectedQty]<>0 && [expectedQty]=[obs],1,0)))
+RETURN SELECTCOLUMNS(Pairs,"id",[did],"e",[a],"o",[u],"f",[z],"p",[v],
+ "state",IF([activeDoc]=0,0,1+[bothLegs]))
+ORDER BY [id]

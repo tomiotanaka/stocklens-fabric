@@ -1,0 +1,11 @@
+node_modules/
+.DS_Store
+.venv/
+__pycache__/
+artifacts/
+.spark*/
+datasets/
+preview/
+release/
+run-*.json
+docs/ZENN_DRAFT.md
