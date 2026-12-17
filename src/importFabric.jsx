@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { CloudCheck, Download } from 'lucide-react'
 import { zipSync, strToU8 } from 'fflate'
-import { plan, compare } from './reconcile'
+import { plan, compare, verifyPaste } from './reconcile'
 import template from '../fabric/StockLens-import.dax?raw'
 import { server } from './data'
 
@@ -13,11 +13,62 @@ function download(pages) {
       template.split('/*ROWS*/')[0] + literal + template.split('/*END*/')[1],
     )
   })
+  parts['README.txt'] = strToU8('\uFEFF' + [
+    'StockLens  |  Power BIで照合する',
+    '許可されたモデルのDAXクエリビューで、番号ごとに.daxの全文を実行します。',
+    'StockLensの元画面を開いたまま、実行結果の10列を見出し付きまたは数値だけでコピーします。',
+    '「Power BIの結果を貼り付けて照合」で同じ番号を選び、タブ区切りの表を貼り付けます。',
+    'qty・delta・remainingは個数または計量単位の千分の一、amt・grossは円。seen=0は棚卸し未提出です。',
+    '数値には業務情報を含みます。ファイルとクリップボードは社内の規定に従って管理してください。',
+    ...pages.map((page,i) => String(i+1).padStart(3,'0') + '　結果 ' + page.expected.length + ' 行')
+  ].join('\r\n'))
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([zipSync(parts)], { type: 'application/zip' }))
   link.download = 'StockLens-DAX.zip'
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 2000)
+}
+function PasteResult({ pages }) {
+  const [index, choose] = useState(0)
+  const [text, edit] = useState('')
+  const [checked, mark] = useState(new Set())
+  const [error, warn] = useState('')
+  function reset(value) {
+    edit(value)
+    warn('')
+    if (checked.has(index)) {
+      const next = new Set(checked)
+      next.delete(index)
+      mark(next)
+    }
+  }
+  function check() {
+    try {
+      verifyPaste(pages[index], text)
+      mark(new Set(checked).add(index))
+      warn('')
+      edit('')
+    } catch (e) { warn(e.message) }
+  }
+  return (
+    <details className="imGuide">
+      <summary>Power BIの結果を貼り付けて照合</summary>
+      <p>許可されたPower BIのDAXクエリビューで保存した.daxを実行し、同じ番号の結果を10列すべてコピーします。照合は端末内で行います。</p>
+      <label>ファイル番号　
+        <select value={index} onChange={e => { choose(Number(e.target.value)); edit(''); warn('') }}>
+          {pages.map((page,i) => <option value={i} key={i}>
+            {String(i+1).padStart(3,'0')} ／ {page.expected.length}行{checked.has(i) ? '　確認済み' : ''}
+          </option>)}
+        </select>
+      </label>
+      <textarea className="imDaxPaste" aria-label="Power BIの結果10列" rows={3}
+        placeholder="k から remaining まで。タブ区切りまたはCSV、見出しは任意" value={text}
+        onChange={e => reset(e.target.value)} spellCheck={false} autoComplete="off" />
+      <button className="secondary" disabled={!text} onClick={check}>貼り付けた結果を照合</button>
+      {error && <p role="alert">{error}</p>}
+      <p role="status">{checked.size === pages.length ? '貼り付けた全ファイルの10項目が一致' : '一致したファイル'}　{checked.size} / {pages.length}</p>
+    </details>
+  )
 }
 function Run({ data, month }) {
   const [ready, setReady] = useState(false),
@@ -217,6 +268,7 @@ function Run({ data, month }) {
           照合用DAXを保存
         </button>
       </div>
+      <PasteResult pages={pages} />
       <p>
         ZIPには上記の数値が含まれます。社内の規定に従って保管してください。列 k は一時番号、qty
         は棚卸差異、delta は未計上合計、docs は未計上件数、hit は非ゼロの合計一致、remaining は残差です。seen

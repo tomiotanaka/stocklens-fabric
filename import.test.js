@@ -218,3 +218,46 @@ test('同じ商品の単位違いと桁超過は拒否。Lの端数は整数円�
   assert.throws(() => batch(q.replace('0.005', '0.0005')), /小数/)
   assert.throws(() => merge(a, batch(q.replace('A,', 'B,').replace(',L,', ',kg,')), true), /単位/)
 })
+test('単価列なしの金額訂正と同一単価でも数量ゼロ・金額残りは要確認', () => {
+  for (const col of ['', ',単価']) {
+    const p = col ? ',120' : ''
+    const a = batch('月,営業所,品番,差異,差異金額'+col+'\n202609,北店,001,-2,-240'+p+'\n202609,北店,001,2,360'+p, { sum:true })
+    const row = [...a.table.values()][0]
+    const data = merge(emptyData(), a, false)
+    assert.deepEqual([row.qty,row.amount,row.beforeGross,row.mixed],[0,120,600,true])
+    assert.equal(evaluate(data,'2026-09','').mixedPrices,1)
+    assert.deepEqual(plan(data,'2026-09')[0].expected[0],[1,1,0,0,0,120,120,1,0,0])
+  }
+  const b = batch('月,営業所,品番,差異,差異金額\n202609,北店,001,-2,-240\n202609,北店,001,1,180', {sum:true})
+  assert.equal([...b.table.values()][0].mixed,true)
+  const c = batch('月,営業所,品番,差異,単価\n202609,北店,001,-2,120\n202609,北店,001,2,120', {sum:true})
+  assert.equal([...c.table.values()][0].mixed,false)
+})
+import { scenarios } from './src/importSamples.js'
+test('6業種の元帳票から金額、未計上数量、一致、残差を独立した期待値と照合', () => {
+  const expected = [
+    [[-720,-500,0,-100],[600,500,1,0]],
+    [[-450,-3,1,0],[450,3,1,0]],
+    [[600,1250,1,0]],
+    [[-3200,-3750,0,-250]],
+    [[900,12,1,0]],
+    [[-251,-125500,1,0],[250,125500,0,-500]],
+  ]
+  assert.equal(scenarios.length,expected.length)
+  scenarios.forEach((s,i) => {
+    const a = merge(emptyData(),batch(s.inventory,s.method ? {method:s.method} : {}),false)
+    const data = merge(a,batch(s.ledger,{},a),false)
+    const [page] = plan(data,'2026-09')
+    assert.deepEqual(page.expected.map(r=>[r[5],r[3],r[8],r[9]]),expected[i],s.label)
+  })
+})
+import { resultColumns, verifyPaste } from './src/reconcile.js'
+test('Power BI貼り付けは10列の明細を全行比較し、不正値・部分一致・順序違いを拒否', () => {
+  const page = {expected:[[1,1,0,0,0,120,120,1,0,0],[2,1,-600,-500,1,-720,720,1,0,-100]]}
+  const csv = page.expected.map(r=>r.join(',')).join('\n')
+  assert.equal(verifyPaste(page,csv),2)
+  assert.equal(verifyPaste(page,resultColumns.map(x=>'['+x+']').join('\t')+'\r\n'+csv.replaceAll(',','\t')+'\r\n'),2)
+  for(const input of [csv.slice(0,csv.indexOf('\n')),csv.replace('120',''),csv.replace('120','121'),
+    csv.replace('120','1e2'),csv.split('\n').reverse().join('\n'),csv.replace('-100','-10'),csv+'\t'])
+    assert.throws(()=>verifyPaste(page,input))
+})

@@ -91,8 +91,23 @@ class Handler(BaseHTTPRequestHandler):
         if not self.valid():return self.reply(code=403)
         path=urlsplit(self.path).path
         if path=='/setup' and not SETTINGS.exists():
-            fields=''.join(f'<p><label>{n} <input name="{n}" required size="40"></label></p>' for n in ('client','tenant','workspace','model'))
-            return self.reply('<title>StockLens 初期設定</title><h1>StockLens 初期設定</h1><form method="post" action="/setup" autocomplete="off">'+fields+'<button>接続先を保存</button></form>','text/html')
+            labels={'client':'アプリケーション（クライアント）ID','tenant':'ディレクトリ（テナント）ID',
+                    'workspace':'Power BI ワークスペースID','model':'セマンティックモデルID'}
+            fields=''.join(f'<label>{label} <small>{name}</small><input name="{name}" required maxlength="36" pattern="[0-9a-fA-F]{{8}}-([0-9a-fA-F]{{4}}-){{3}}[0-9a-fA-F]{{12}}" title="ハイフンを含む36文字のID"></label>' for name,label in labels.items())
+            return self.reply("""<!doctype html><html lang="ja"><meta name="viewport" content="width=device-width,initial-scale=1">
+                <title>StockLens 初期設定</title><style>
+                body{font:16px/1.65 system-ui;color:#193653;max-width:35rem;margin:4vh auto;padding:0 20px}
+                h1{font-size:24px}label{display:block;margin:14px 0;font-weight:600}
+                input,button{box-sizing:border-box;font:inherit;padding:8px 12px;border-radius:8px;border:1px solid #a8bcd1}
+                input{display:block;width:100%}button{color:white;background:#1544ab}small{color:#496889}</style>
+                <h1>StockLens｜Power BI に接続</h1>
+                <p>自社の管理者が許可した環境を指定します。パスワードやシークレットは入力しないでください。</p>
+                <details><summary>4つのIDの確認方法</summary>
+                <p>Entra の「アプリの登録」で本人用アプリの概要から上の2つを取得します。戻り先は http://localhost:8765/callback です。</p>
+                <p>Power BI で対象のモデルを開き、URL の groups/ と datasets/ の直後にある各36文字を使います。読み取り・ビルド権限と Execute Queries の許可が必要です。</p></details>
+                <form method="post" action="/setup" autocomplete="off">"""+fields+"""
+                <p>この端末に4つのIDを保存します。取り込み照合だけなら、実験用の明細と伝票は不要です。認証は次の画面から行います。</p>
+                <button>接続先を保存</button></form></html>""",'text/html')
         if path=='/':
             if not SETTINGS.exists():return self.jump('/setup')
             page=ROOT/'preview'/'index.html'

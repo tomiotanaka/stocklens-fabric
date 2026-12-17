@@ -131,3 +131,23 @@ export function signSummary(table) {
   }
   return s
 }
+
+// The query ends in ORDER BY [k]. Never accept missing, coerced or reordered cells.
+export const resultColumns = ['k','seen','qty','delta','docs','amt','gross','priced','hit','remaining']
+export function verifyPaste(page, text) {
+  guard(text.length <= 500000, '1ファイル分だけ貼り付けてください。')
+  const lines = text.replace(/^\uFEFF/, '').replace(/[\r\n]+$/, '').split(/\r\n?|\n/)
+  const split = lines[0].includes('\t') ? '\t' : ','
+  const fields = lines[0].split(split)
+  if (fields.length === resultColumns.length &&
+      fields.every((v,i) => v === resultColumns[i] || v === '[' + resultColumns[i] + ']')) lines.shift()
+  guard(lines.length === page.expected.length, '結果の行数が違います。対象の番号とコピー範囲を確認してください。')
+  const rows = lines.map((line) => {
+    const cells = line.split(split)
+    guard(cells.length === resultColumns.length && cells.every(x => /^-?\d+$/.test(x) && Number.isSafeInteger(Number(x))),
+      '結果の10列を整数のままコピーしてください。空欄・桁区切りは使えません。')
+    return cells.map(Number)
+  })
+  compare(page, rows)
+  return rows.length
+}

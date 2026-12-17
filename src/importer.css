@@ -368,3 +368,26 @@
     padding: 10px 14px;
   }
 }
+.imGuide {
+  border-top: 1px solid #d9e3f2;
+  padding-top: 12px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.imGuide summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #1544ab;
+}
+.imGuide ol { margin: 12px 0; padding-left: 1.5em; }
+.imGuide p { margin-top: 8px; }
+.imRoot .imGuide .imDaxPaste {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid #becde1;
+  border-radius: 8px;
+  margin: 10px 0;
+  padding: 10px;
+  resize: vertical;
+}

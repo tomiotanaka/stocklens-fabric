@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef } from 'react'
 import { FileUp, Download, ArrowRight, ShieldCheck, FileSpreadsheet, Trash2 } from 'lucide-react'
 import { textBook, readBook, toCSV } from './importFiles'
+import { strToU8, zipSync } from 'fflate'
 import { examples, exampleLabels, scenarios } from './importSamples'
 import {
   labels,
@@ -33,6 +34,26 @@ function load() {
   } catch {}
   return []
 }
+function sampleKit() {
+  const files = {}
+  const steps = ['StockLens  |  6業種の架空帳票', '',
+    '「Excel・CSV取込」で同じ番号の inventory.csv（棚卸し）、ledger.csv（伝票）の順に1つずつ開きます。',
+    '変換結果と不足の符号を確認してから取り込み、「伝票照合」で下記の結果と比較します。',
+    '小売だけは「差異数量（不足はプラス）」を選択。次の業種に進む前にデータをクリアします。', '']
+  scenarios.forEach((s, i) => {
+    const prefix = '0' + (i + 1)
+    for (const role of ['inventory', 'ledger'])
+      files[prefix + '-' + role + '.csv'] = strToU8('\uFEFF' + s[role].replaceAll('\n','\r\n') + '\r\n')
+    steps.push(prefix + ' ' + s.label + '　' + s.note)
+  })
+  files['README.txt'] = strToU8('\uFEFF' + steps.join('\r\n'))
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([zipSync(files)], { type: 'application/zip' }))
+  a.download = 'StockLens-samples.zip'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+}
+
 function download(rows, file) {
   const url = URL.createObjectURL(new Blob([toCSV(rows)], { type: 'text/csv;charset=utf-8' }))
   const a = document.createElement('a')
@@ -382,22 +403,22 @@ function Config({ rows, idx, headers, book, data, commit, profiles, store }) {
             <label className="imCheck imWarn">
               <input type="checkbox" checked={acceptedPrice} onChange={(e) => allowPrice(e.target.checked)} />
               <span>
-                単価が異なる訂正、または単価の欠落が{mixed.length}組あります。
+                単価が異なる・単価不明・数量ゼロで金額が残る訂正が計{mixed.length}組あります。
                 {mixed
                   .slice(0, 3)
                   .map(
                     (x) =>
-                      x.site +
+                      x.month + ' / ' + x.site +
                       ' / ' +
                       x.sku +
-                      '（合算前の絶対額 ' +
+                      '（数量 ' + displayQty(x.qty, x.unit) + x.unit + '、合算前の絶対額 ' +
                       fmt(x.beforeGross) +
                       ' → 訂正後の差引 ' +
                       fmt(x.amount) +
                       '）',
                   )
                   .join('、')}
-                。数量がゼロでも金額が残ることを理解し、訂正行として合算します。
+                。原票の単価と金額を確認し、訂正行として合算します。
               </span>
             </label>
           )}
@@ -557,7 +578,7 @@ function Results({ data, guided }) {
           </strong>
           <p>
             選択範囲の絶対差異額　合算前 {fmt(r.beforeGross)} → 訂正後 {fmt(r.gross)}
-            。下の指標は訂正後です。数量が相殺されても、単価が違えば金額が残ります。
+            。下の指標は訂正後です。数量が相殺されても、金額が残る場合は原票を確認してください。
           </p>
         </div>
       )}
@@ -785,6 +806,16 @@ export function Importer() {
               </button>
             ))}
           </div>
+          <details className="imGuide">
+            <summary>自社の帳票で始める手順・見本CSV</summary>
+            <ol>
+              <li>月・拠点・商品コードと数量を1行ずつ並べます。単位は同じ商品内で統一します。1ファイル5 MB・5万行までです。</li>
+              <li>下の取込欄で棚卸しを開き、列と不足の符号を確認します。次に同じ月の伝票を追加し、「伝票照合」で残差を調べます。</li>
+              <li>社内で許可されていれば「Fabric照合」でDAXを保存し、Power BIで実行できます。端末内だけでも分析できます。</li>
+            </ol>
+            <button className="secondary" onClick={sampleKit}><Download size={16} />6業種のCSVを保存</button>
+            <p>架空の棚卸しと伝票を各6組、手順付きで保存します。明細の共有・同期はありません。</p>
+          </details>
           <div className="imActions">
             <Select
               label="会社別の列設定"

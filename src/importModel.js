@@ -306,9 +306,14 @@ export function convert(rows, index, cfg, ctx, data) {
         duplicates++
         must(cfg.sum, '月・営業所・商品が重複。加算できる訂正明細だけ「重複行を合算」を選択してください')
         must(prev.name === name && prev.pack === pack, '同じ商品の名称または入数が不一致です')
-        mixed = mixed || prev.priceMilli !== priceMilli
+        // A missing price on both sides used to look like an exact price match.
+        // Rounded yen amounts cannot be used to infer the original price.
+        mixed = mixed || prev.priceMilli !== priceMilli ||
+          (priceMilli == null && (amount != null || prev.amount != null))
         amount = amount == null || prev.amount == null ? null : safe(prev.amount + amount)
       }
+      const totalQty = safe((prev?.qty ?? 0) + qty)
+      if (prev && totalQty === 0 && amount) mixed = true
       table.set(k, {
         month,
         site,
@@ -320,7 +325,7 @@ export function convert(rows, index, cfg, ctx, data) {
         mixed,
         beforeGross,
         corrected: !!prev,
-        qty: safe((prev?.qty ?? 0) + qty),
+        qty: totalQty,
         amount,
       })
     } catch (e) {
