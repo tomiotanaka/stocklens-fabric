@@ -1,0 +1,26 @@
+EVALUATE
+VAR RawInput =
+    DATATABLE (
+      "batchKey", INTEGER, "legSign", INTEGER, "actualUnits", INTEGER,
+      "postedUnits", INTEGER, "netYen", INTEGER, "hasPrice", INTEGER,
+      /*ROWS*/{{1,0,-11,0,-3300,1},{1,-1,11,0,0,0},{2,0,11,0,3300,1},{2,1,11,0,0,0}}/*END*/
+    )
+VAR GroupedLegs =
+    GROUPBY (
+      RawInput, [batchKey],
+      "obsCount", SUMX(CURRENTGROUP(), IF([legSign] = 0, 1, 0)),
+      "obsUnits", SUMX(CURRENTGROUP(), IF([legSign] = 0, [actualUnits], 0)),
+      "expectedUnits", SUMX(CURRENTGROUP(), [legSign] * ([actualUnits] - [postedUnits])),
+      "openDocs", SUMX(CURRENTGROUP(), IF([legSign] <> 0 && [actualUnits] <> [postedUnits], 1, 0)),
+      "yenNet", SUMX(CURRENTGROUP(), [netYen]),
+      "yenAbs", SUMX(CURRENTGROUP(), ABS([netYen])),
+      "pricedCount", SUMX(CURRENTGROUP(), [hasPrice])
+    )
+RETURN
+    SELECTCOLUMNS (
+      GroupedLegs, "k",[batchKey], "seen",[obsCount], "qty",[obsUnits],
+      "delta",[expectedUnits], "docs",[openDocs], "amt",[yenNet],
+      "gross",[yenAbs], "priced",[pricedCount],
+      "hit",IF([obsCount]=1 && [expectedUnits]<>0 && [obsUnits]=[expectedUnits],1,0)
+    )
+ORDER BY [k]

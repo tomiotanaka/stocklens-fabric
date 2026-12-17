@@ -18,6 +18,9 @@ import {
   savedConfig,
   profileKey,
 } from './importModel'
+import { FabricCheck } from './importFabric'
+import { signSummary } from './reconcile'
+import { server } from './data'
 import './importer.css'
 
 const storage = 'stocklens-import-layouts-v1'
@@ -143,6 +146,23 @@ function Header({ rows, ...props }) {
     </>
   )
 }
+function Quality({ batch, method }) {
+  const stats = useMemo(() => signSummary(batch.table), [batch])
+  return (
+    <div className="imQuality">
+      <strong>{methods[method]}　→　不足は負、過剰は正</strong>
+      <div className="imActions">
+        <b>不足（−） {stats.negative}件</b>
+        <b>過剰（＋） {stats.positive}件</b>
+        <b>差異ゼロ {stats.zero}件</b>
+      </div>
+      {stats.missing > 0 && <p>金額なし {stats.missing}件。金額が欠ける集計では合計を表示しません。</p>}
+      {batch.source === 'local' && (!stats.negative || !stats.positive) && (
+        <p className="imWarn">片方の符号しかありません。過剰・不足の扱いを元帳票と比べてください。</p>
+      )}
+    </div>
+  )
+}
 function Config({ rows, idx, headers, book, data, commit, profiles, store }) {
   const matching = profiles.filter((p) => p.signature === profileKey(headers))
   const initial = matching.length === 1 ? matching[0] : null
@@ -152,14 +172,18 @@ function Config({ rows, idx, headers, book, data, commit, profiles, store }) {
     [name, setName] = useState('')
   const [batch, preview] = useState(null),
     [err, alert] = useState('')
+  const [verified, verify] = useState(false)
   const [append, add] = useState(true)
   const change = (values) => {
+    verify(false)
     set({ ...cfg, ...values })
     preview(null)
     alert('')
   }
   const [required, optional] = columns(cfg)
   const role = cfg.role
+  const needSign =
+    batch?.source === 'local' && role === 'inventory' && ['signed', 'reverse'].includes(cfg.method)
   const exists = data[role].size > 0
   const sample = rows
     .slice(idx + 1, idx + 4)
@@ -168,6 +192,7 @@ function Config({ rows, idx, headers, book, data, commit, profiles, store }) {
     try {
       const b = convert(rows, idx, cfg, book, data)
       merge(data, b, append)
+      verify(false)
       preview(b)
       alert('')
     } catch (e) {
@@ -176,6 +201,10 @@ function Config({ rows, idx, headers, book, data, commit, profiles, store }) {
     }
   }
   function accept() {
+    if (needSign && !verified) {
+      alert('不足の符号を確認してください')
+      return
+    }
     try {
       const next = merge(data, batch, append)
       if (remember) {
@@ -191,6 +220,11 @@ function Config({ rows, idx, headers, book, data, commit, profiles, store }) {
   return (
     <>
       <Grid rows={[headers, ...sample]} />
+      {!matching.length && profiles.length > 0 && (
+        <p className="imWarn">
+          保存済みの見出しと一致しないため、今回は自動判別を使います。各列を確認してください。
+        </p>
+      )}
       {matching.length > 0 && (
         <Select
           label="一致した設定"
@@ -309,8 +343,16 @@ function Config({ rows, idx, headers, book, data, commit, profiles, store }) {
               先頭5件を表示。数量はバラ単位です。{batch.duplicates > 0 && '訂正行を合算しました。'}
               {exists && !append && '同じ種類の既存データはすべて置き換わります。'}
             </p>
+            {role === 'inventory' && <Quality batch={batch} method={cfg.method} />}
             <Grid rows={tableRows({ ...batch, table: new Map(Array.from(batch.table).slice(0, 5)) })} />
           </div>
+          <p>ここで取り込んでもFabricには送信されません。再読み込みで明細は消えます。</p>
+          {needSign && (
+            <label className="imCheck imWarn">
+              <input type="checkbox" checked={verified} onChange={(e) => verify(e.target.checked)} />
+              元帳票の不足が{cfg.method === 'signed' ? 'マイナス' : 'プラス'}であることを確認しました
+            </label>
+          )}
           <label className="imCheck">
             <input type="checkbox" checked={remember} onChange={(e) => save(e.target.checked)} />
             このブラウザに列設定を保存（見出し・計算方法・既定単位のみ）
@@ -325,7 +367,7 @@ function Config({ rows, idx, headers, book, data, commit, profiles, store }) {
             />
           )}
           <div>
-            <button className="primary" onClick={accept}>
+            <button className="primary" disabled={needSign && !verified} onClick={accept}>
               {exists && !append ? '置き換えて分析' : '取り込んで分析'} <ArrowRight size={16} />
             </button>
           </div>
@@ -336,7 +378,7 @@ function Config({ rows, idx, headers, book, data, commit, profiles, store }) {
   )
 }
 const fmt = (n) => (n == null ? '—' : n.toLocaleString('ja-JP') + '円')
-function Results({ data }) {
+function Results({ data, guided }) {
   const [months, sites] = useMemo(() => {
     const rows = Array.from(data.inventory.values())
     return [
@@ -346,7 +388,7 @@ function Results({ data }) {
   }, [data])
   const [month, setMonth] = useState(months[0]),
     [site, setSite] = useState(''),
-    [tab, view] = useState('items'),
+    [tab, view] = useState(guided ? 'docs' : 'items'),
     [term, search] = useState(''),
     [limit, more] = useState(30)
   const r = useMemo(() => evaluate(data, month, site), [data, month, site])
@@ -378,9 +420,22 @@ function Results({ data }) {
       ],
       docs: [
         '伝票照合',
-        ['判定', '伝票', '種別', '商品', '営業所', '見込', '棚卸', '移動先', '先の見込', '先の棚卸'],
+        [
+          '判定',
+          '伝票',
+          '種別',
+          '商品',
+          '営業所',
+          '未計上合計',
+          '棚卸',
+          '移動先',
+          '先の合計',
+          '先の棚卸',
+          '未計上件数',
+          '先の件数',
+        ],
         r.ledger,
-        '実績と計上の差を伝票ごとに照合。返品は顧客からの返品です。移動は両拠点で一致した場合のみ数量一致。原票で原因を確かめてください。',
+        '同じ月・拠点・商品の未計上数量を先に合算し、移動は両側で照合します。複数伝票の合計は各行に再掲しています。重複集計せず、原票で確認してください。',
       ],
     }),
     [r, site],
@@ -424,6 +479,7 @@ function Results({ data }) {
           />
         </div>
       </div>
+      <FabricCheck data={data} month={month} />
       <div className="imKPIs">
         {[
           ['差異のある明細', r.current.length.toLocaleString() + '件'],
@@ -504,7 +560,43 @@ function Results({ data }) {
 export function Importer() {
   const [data, setData] = useState(emptyData),
     [book, setBook] = useState(null),
-    [profiles, setProfiles] = useState(load)
+    [allProfiles, setProfiles] = useState(load)
+  const [company, selectCompany] = useState('')
+  const [adding, createCompany] = useState(false)
+  const [draft, rename] = useState('')
+  const [guided, guide] = useState(false)
+  const companies = Array.from(new Set(allProfiles.map((p) => p.company).filter(Boolean)))
+  if (company && !companies.includes(company)) companies.push(company)
+  const profiles = allProfiles.filter((p) => (p.company || '') === company)
+  function switchTo(value) {
+    setData(emptyData())
+    selectCompany(value)
+    createCompany(false)
+    rename('')
+    warn('')
+    tell('')
+    paste('')
+    confirm(false)
+    expand(false)
+  }
+  function tutorial() {
+    let next = emptyData()
+    try {
+      for (const k of ['inventory', 'ledger']) {
+        const b = textBook(examples[k], '合成データ'),
+          rows = b.sheet(),
+          cfg = detect(headerAt(rows, 0))
+        next = merge(next, convert(rows, 0, cfg, b, next), false)
+      }
+      setData(next)
+      rev((n) => n + 1)
+      guide(true)
+      warn('')
+      tell('福岡 −11個、大阪 ＋11個。伝票照合で T72012 の両側を確認してください。')
+    } catch (e) {
+      warn(e.message)
+    }
+  }
   const [busy, setBusy] = useState(false),
     [error, warn] = useState(''),
     [message, tell] = useState(''),
@@ -512,11 +604,16 @@ export function Importer() {
   const [text, paste] = useState(''),
     [expanded, expand] = useState(false)
   const file = useRef()
+  const [version, rev] = useState(0)
   const filled = Object.keys(kinds).some((k) => data[k].size)
   function store(next) {
     try {
-      localStorage.setItem(storage, JSON.stringify(next))
-      setProfiles(next)
+      const updated = [
+        ...allProfiles.filter((p) => (p.company || '') !== company),
+        ...next.map((p) => ({ ...p, company })),
+      ]
+      localStorage.setItem(storage, JSON.stringify(updated))
+      setProfiles(updated)
     } catch {
       throw Error('設定を保存できません。保存のチェックを外すと分析できます。')
     }
@@ -537,6 +634,8 @@ export function Importer() {
     }
   }
   function commit(next, batch) {
+    guide(false)
+    rev((n) => n + 1)
     setData(next)
     setBook(null)
     tell(kinds[batch.role] + 'を' + batch.table.size.toLocaleString() + '件取り込みました。')
@@ -555,8 +654,60 @@ export function Importer() {
         <ShieldCheck size={20} />
         {data.source === 'example'
           ? '見本を分析中。ファイルを使う前にデータをクリアしてください。'
-          : '端末内だけで集計します。Fabricや外部AIには送信しません。ページの再読み込み・終了で明細は消えます。'}
+          : server
+            ? '通常は端末内で集計します。Fabric照合で明示的に指定した場合のみ数値を送信します。再読み込みで明細は消えます。'
+            : '端末内だけで集計します。Fabricや外部AIには送信しません。ページの再読み込み・終了で明細は消えます。'}
       </div>
+      {!filled && !book && (
+        <section className="panel imStack">
+          <div className="imLine">
+            <div>
+              <h2>初めての方へ</h2>
+              <p>見本で福岡と大阪の差異を確認できます。実際の帳票を使う前にデータをクリアしてください。</p>
+            </div>
+            <button className="secondary" disabled={busy} onClick={tutorial}>
+              2拠点の照合を体験 <ArrowRight size={16} />
+            </button>
+          </div>
+          <div className="imActions">
+            <Select
+              label="会社別の列設定"
+              value={company}
+              options={[['', '共通（指定なし）'], ...companies.map((v) => [v, v])]}
+              onChange={switchTo}
+            />
+            <button className="link" disabled={busy} onClick={() => createCompany(!adding)}>
+              {adding ? '閉じる' : '＋ 会社を追加'}
+            </button>
+            {adding && (
+              <>
+                <input
+                  placeholder="例　会社A（仮名）"
+                  aria-label="会社の仮名"
+                  maxLength={36}
+                  value={draft}
+                  onChange={(e) => rename(e.target.value)}
+                />
+                <button
+                  className="secondary"
+                  disabled={!draft.trim() || companies.includes(draft.trim())}
+                  onClick={() => switchTo(draft.trim())}
+                >
+                  この会社で開始
+                </button>
+              </>
+            )}
+          </div>
+          <p>
+            仮名は列設定を保存したときにこのブラウザに残ります。実際の社名は不要です。同じ見出しでも会社ごとに計算方法を変えられます。
+          </p>
+        </section>
+      )}
+      {(book || filled) && (
+        <p>
+          <b>会社別の列設定　{company || '共通（指定なし）'}</b>　切替時は先に取込データをクリアしてください。
+        </p>
+      )}
       {book ? (
         <Mapping {...{ book, data, commit, profiles, store }} cancel={() => setBook(null)} />
       ) : (
@@ -575,6 +726,7 @@ export function Importer() {
                   <button
                     className="secondary"
                     onClick={() => {
+                      guide(false)
                       setData(emptyData())
                       confirm(false)
                       tell('取り込んだデータを消去しました。')
@@ -670,7 +822,7 @@ export function Importer() {
             {message && <p role="status">{message}</p>}
           </section>
           {data.inventory.size > 0 ? (
-            <Results data={data} />
+            <Results key={version} data={data} guided={guided} />
           ) : (
             <div className="imSteps">
               {[

@@ -1,3 +1,4 @@
+import { reconcile } from './reconcile.js'
 import { invalidCell } from './importFiles.js'
 export const kinds = { inventory: '棚卸し差異', catalog: '商品マスター', ledger: '伝票' }
 export const methods = {
@@ -181,7 +182,14 @@ export function convert(rows, index, cfg, ctx, data) {
       const number = (k, signed) => integer(get(k), k, signed)
       const sku = code('sku'),
         ref = product(data, sku)
+      const summaryPattern = /^(合計|小計|総計|全店計|総合計|total|subtotal|grandtotal)$/i
+      must(
+        ![sku, get('site'), get('name')].some((v) => summaryPattern.test(v.replace(/\s/g, ''))),
+        '小計・合計行を外してください',
+      )
       const pack = get('pack') ? number('pack', false) : ref.pack
+      if (ref.pack && pack) must(ref.pack === pack, '商品マスターとケース入数が異なります')
+      if (ref.name && get('name')) must(ref.name === get('name'), '商品マスターと名称が異なります')
       must(pack !== 0, 'ケース入数は1以上にしてください')
       const name = get('name') || ref.name || '',
         price = map.price ? (get('price') ? number('price', false) : undefined) : ref.price
@@ -220,6 +228,7 @@ export function convert(rows, index, cfg, ctx, data) {
           kind,
           dest,
           done: safe(number('done', false) * factor),
+          pack,
           posted: safe(number('posted', false) * factor),
         })
         continue
@@ -275,7 +284,37 @@ export function merge(data, batch, append) {
     next.set(k, v)
   }
   must(next.size <= 100000, '種類ごとに累計10万件までです')
-  return { ...data, [role]: next, source: batch.source }
+  const merged = { ...data, [role]: next, source: batch.source }
+  const aliases = new Map(),
+    units = new Map(),
+    totals = new Map()
+  for (const table of [merged.catalog, merged.inventory, merged.ledger])
+    for (const item of table.values()) {
+      const { sku, site, month, dest, pack } = item
+      for (const [kind, v] of [
+        ['商品', sku],
+        ['営業所', site],
+        ['営業所', dest],
+      ]) {
+        if (!v || !/^\d+$/.test(v)) continue
+        const k = kind + v.replace(/^0+(?=\d)/, '')
+        must(
+          !aliases.has(k) || aliases.get(k) === v,
+          kind + 'コードの先頭ゼロに表記揺れがあります。対応を確認して統一してください。',
+        )
+        aliases.set(k, v)
+      }
+      if (pack) {
+        must(!units.has(sku) || units.get(sku) === pack, '同じ商品で入数が異なります。確認してください。')
+        units.set(sku, pack)
+      }
+      if (item.kind)
+        for (const office of [site, dest].filter(Boolean)) {
+          const k = key(month, office, sku)
+          totals.set(k, safe((totals.get(k) || 0) + Math.abs(item.done - item.posted)))
+        }
+    }
+  return merged
 }
 
 export function profileKey(headers) {
@@ -398,33 +437,7 @@ export function evaluate(data, month, site) {
     const root = skuRoot(name)
     if (root && root !== norm(name)) pair('規格違い', key(b, root))
   }
-  const ledger = []
-  for (const t of data.ledger.values()) {
-    if (t.month !== month || (site && t.site !== site && t.dest !== site)) continue
-    const q = (t.done - t.posted) * (['売上', '移動'].includes(t.kind) ? -1 : 1)
-    const a = data.inventory.get(key(month, t.site, t.sku)),
-      b = t.dest && data.inventory.get(key(month, t.dest, t.sku))
-    const match =
-      !a || (t.dest && !b)
-        ? '明細不足'
-        : !q
-          ? '計上済み'
-          : a.qty === q && (!t.dest || b.qty === -q)
-            ? '数量一致'
-            : '要確認'
-    ledger.push([
-      match,
-      t.id,
-      t.kind,
-      t.sku,
-      t.site,
-      plus(q),
-      a?.qty ?? '不明',
-      t.dest,
-      t.dest ? plus(-q) : '',
-      t.dest ? (b?.qty ?? '不明') : '',
-    ])
-  }
+  const ledger = reconcile(data, month, site)
   const money = current.length && priced === current.length && Number.isSafeInteger(gross)
   return {
     current,

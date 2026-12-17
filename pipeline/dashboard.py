@@ -13,6 +13,15 @@ os.umask(0o077)
 lock=Lock()
 client=None
 pending=None
+bridge_auth=None
+def remember_bridge(cfg,result):
+    global bridge_auth
+    if 'access_token' not in result:
+        return False
+    bridge_auth=(cfg,result['access_token'],time.monotonic()+max(0,int(result.get('expires_in',300))-60))
+    return True
+def connected():
+    return bool(bridge_auth and bridge_auth[2]>time.monotonic())
 status={'busy':False,'message':'','error':''}
 
 def run(config,token,action):
@@ -58,6 +67,26 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
     def jump(self,url='/'):self.reply(code=303,location=url)
     def valid(self):return self.headers.get('Host')=='localhost:8765'
+    def bridge_reply(self,cfg,result):
+        if not remember_bridge(cfg,result):
+            return self.reply('接続できませんでした。元のタブで再試行してください。',code=401)
+        self.reply('StockLens と Power BI の接続が完了しました。このタブを閉じて元の画面で照合を開始してください。')
+    def import_query(self):
+        if not connected():
+            return self.reply('先に Microsoft に接続してください。',code=401)
+        if self.headers.get_content_type()!='application/json':
+            return self.reply(code=415)
+        try:
+            from import_bridge import execute
+            length=int(self.headers.get('Content-Length','0'))
+            if not 0<length<=262144:return self.reply(code=413)
+            rows=json.loads(self.rfile.read(length))
+            cfg,token,_=bridge_auth
+            return self.reply(json.dumps(execute(rows,query_client(cfg,token))),'application/json')
+        except SyncError as exc:
+            return self.reply(str(exc),code=422)
+        except Exception:
+            return self.reply('Fabricの応答を確認できません。接続またはデータを確認してください。',code=502)
     def do_GET(self):
         if not self.valid():return self.reply(code=403)
         path=urlsplit(self.path).path
@@ -68,6 +97,7 @@ class Handler(BaseHTTPRequestHandler):
             if not SETTINGS.exists():return self.jump('/setup')
             page=ROOT/'preview'/'index.html'
             return self.reply(page.read_bytes(),'text/html')
+        if path=='/api/connection':return self.reply(json.dumps({'ready':connected()}),'application/json')
         if path=='/api/status':
             return self.reply(json.dumps(dict(status,available=SNAP.exists())),'application/json')
         if path=='/api/data' and SNAP.exists():
@@ -77,6 +107,11 @@ class Handler(BaseHTTPRequestHandler):
         global pending,client
         if not self.valid():return self.reply(code=403)
         if self.path!='/callback' and self.headers.get('Origin')!=BASE:return self.reply(code=403)
+        if self.path=='/api/import-check':return self.import_query()
+        if self.path=='/api/disconnect':
+            global bridge_auth
+            bridge_auth=None
+            return self.reply('OK')
         length=int(self.headers.get('Content-Length','0'))
         if not 0<=length<32768:return self.reply(code=400)
         args={k:v[0] for k,v in parse_qs(self.rfile.read(length).decode()).items()}
@@ -88,13 +123,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self.jump()
                 if status['busy']:return self.jump()
                 cfg=json.loads(SETTINGS.read_text())
-                if self.path in ('/sync','/analysis','/full-analysis'):
+                if self.path in ('/sync','/analysis','/full-analysis','/connect'):
                     if not client:
                         client=msal.PublicClientApplication(cfg['client'],authority='https://login.microsoftonline.com/'+cfg['tenant'],
                             exclude_scopes=['offline_access'],timeout=15,enable_pii_log=False)
                     accounts=client.get_accounts()
                     cached=client.acquire_token_silent(SCOPE,account=accounts[0]) if len(accounts)==1 else None
                     if cached and cached.get('access_token'):
+                        if self.path=='/connect':return self.bridge_reply(cfg,cached)
                         start(cfg,cached,self.path)
                         return self.jump()
                     flow=client.initiate_auth_code_flow(SCOPE,redirect_uri=BASE+'/callback',response_mode='form_post',prompt='select_account')
@@ -105,6 +141,7 @@ class Handler(BaseHTTPRequestHandler):
                         return self.reply('認証期限切れです。ダッシュボードから再度お試しください。',code=400)
                     flow,action=pending[1:];pending=None
                     result=client.acquire_token_by_auth_code_flow(flow,args,scopes=SCOPE)
+                    if action=='/connect':return self.bridge_reply(cfg,result)
                     start(cfg,result,action)
                     return self.jump()
                 return self.reply(code=404)

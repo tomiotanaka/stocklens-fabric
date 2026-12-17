@@ -113,3 +113,61 @@ test('任意の営業所数と商品数で5万行を読み、月別にTOP30を�
   assert.equal(result.top.length, 30)
   assert.equal(result.top[0][2], 50)
 })
+
+test('同月に移動4個が2件なら実棚±4は不一致、±8は合計のみ一致。T72012は単独一致', () => {
+  const transfers =
+    '伝票番号,締め月,種別,移動元,移動先,商品コード,実績数量,計上数量\nA1,202608,移動,A,B,001,4,0\nA2,202608,移動,A,B,001,4,0'
+  const check = (n, site = '') => {
+    const inv = merge(emptyData(), batch(h + '202608,A,001,-' + n + '\n202608,B,001,' + n), true)
+    return evaluate(merge(inv, batch(transfers), true), '2026-08', site).ledger
+  }
+  assert.deepEqual(
+    check(4).map((r) => r[0]),
+    ['要確認（複数伝票）', '要確認（複数伝票）'],
+  )
+  assert.equal(check(8, 'B')[0][0], '合計一致（複数伝票）')
+  assert.equal(check(4)[0][5], '-8')
+  const inv = merge(emptyData(), batch(examples.stock), true)
+  assert.equal(evaluate(merge(inv, batch(examples.ledger), true), '2026-08', '').ledger[0][0], '数量一致')
+})
+
+import { plan, compare, signSummary } from './src/reconcile.js'
+test('動的キー、30000を超えるコードや異なる拠点数、識別情報を送信しない固定数値列', () => {
+  const data = merge(emptyData(), batch(h + '202608,9999,40001,-4\n202608,AB,40001,4'), true)
+  const t =
+    '伝票番号,月,種別,営業所,移動先,品番,実績,計上\nA1,202608,移動,9999,AB,40001,4,0\nA2,202608,移動,9999,AB,40001,4,0'
+  const next = merge(data, batch(t), true)
+  const pages = plan(next, '2026-08', 3)
+  assert.equal(pages.length, 2)
+  assert.deepEqual(pages[0].expected[0], [1, 1, -4, -8, 2, 0, 0, 0, 0])
+  assert.deepEqual(pages[1].expected[0], [2, 1, 4, 8, 2, 0, 0, 0, 0])
+  for (const p of pages) {
+    assert(p.input.every((row) => row.length === 6 && row.every(Number.isSafeInteger)))
+    assert(!JSON.stringify(p.input).includes('40001'))
+    compare(p, p.expected)
+    assert.throws(() => compare(p, []), /一致/)
+    assert.throws(() => compare(p, [[1, 1, -4, -4, 1, 0, 0, 0, 1]]), /一致/)
+  }
+  assert.throws(() => plan(next, '2026-08', 2), /上限/)
+})
+test('同一拠点の移動と売上を合算し、片側に別の伝票があっても見落とさない', () => {
+  const t =
+    '伝票番号,月,種別,営業所,移動先,品番,実績,計上\nA1,202608,移動,A,B,001,4,0\nA2,202608,売上,B,,001,2,0'
+  const inv = merge(emptyData(), batch(h + '202608,A,001,-4\n202608,B,001,2'), true)
+  const next = merge(inv, batch(t), true)
+  assert.equal(evaluate(next, '2026-08', 'A').ledger[0][0], '合計一致（複数伝票）')
+  assert.deepEqual(
+    plan(next, '2026-08')[0].expected.map((r) => r.at(-1)),
+    [1, 1],
+  )
+})
+test('合計行・先頭ゼロの不一致・入数の食い違いで停止', () => {
+  assert.throws(() => batch(h + '202608,福岡,合計,12'), /合計行/)
+  assert.throws(() => merge(emptyData(), batch(h + row + '202608,福岡,1,9'), true), /ゼロ/)
+  const catalog = merge(emptyData(), batch(examples.catalog), false)
+  assert.throws(() => batch(examples.inventory.replace('300,10', '300,12'), {}, catalog), /入数/)
+})
+test('反転後と訂正相殺後の不足、過剰、ゼロを区別', () => {
+  const table = batch(h + row + '202608,福岡,002,0\n202608,福岡,003,8', { method: 'reverse' }).table
+  assert.deepEqual(signSummary(table), { positive: 1, negative: 1, zero: 1, missing: 3 })
+})

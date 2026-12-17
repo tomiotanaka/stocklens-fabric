@@ -272,3 +272,51 @@
     order: 4;
   }
 }
+.imRoot .imCloud {
+  padding: 14px 18px;
+}
+.imCloudButton {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  font-weight: 650;
+  color: #1946a7;
+  flex-wrap: wrap;
+}
+.imCloudButton span {
+  margin-left: auto;
+  font-size: 14px;
+}
+.imCloud .imStack {
+  margin-top: 16px;
+}
+.imQuality {
+  display: grid;
+  gap: 10px;
+  background: white;
+  border-radius: 8px;
+  padding: 13px;
+  margin: 12px 0;
+}
+.imQuality b {
+  border-radius: 6px;
+  padding: 5px 10px;
+  background: #e8eef9;
+}
+.imQuality b:first-child {
+  background: #ffede6;
+  color: #a43313;
+}
+.imQuality b:nth-child(2) {
+  background: #dcf6ee;
+  color: #116354;
+}
+.imRoot .imWarn {
+  color: #874214;
+  background: #fff4de;
+  border-radius: 8px;
+  padding: 12px;
+}
+.imRoot .imCloudButton span {
+  white-space: normal;
+}
