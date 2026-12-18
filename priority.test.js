@@ -48,3 +48,22 @@ test('recorded Fabric run matches every product, the input digest and the publis
  assert.deepEqual(capture.snapshot.rows,rankNext(batches,capture.events))
  assert.equal(createHash('sha256').update(JSON.stringify([1,batches.map(b=>b[3]),history])).digest('hex'),capture.snapshot.key)
 })
+
+import {restoreStudy} from './src/studyLogic.js'
+test('display IDs do not reveal answers, and saved pairs must pass rescoring',()=>{
+ const pairs=[0,1,2].map(n=>[0,1].map(j=>{
+  const rows=makeTrial(n,j,()=>0)
+  const expected=rows.filter(same).map(r=>r[0])
+  assert.ok(expected.includes(rows[5][0]))
+  assert.equal(rows[0][0],6*(2*n+j)+1)
+  return {aided:Boolean((n+j)%2),ms:2000,expected,answers:expected,hits:n+1,misses:0,falsePositives:0}
+ }))
+ const value={pairs,first:false}
+ assert.deepEqual(restoreStudy(JSON.stringify(value)),value)
+ assert.equal(restoreStudy('wrong'),null)
+ pairs[0][0].ms=999
+ assert.equal(restoreStudy(JSON.stringify(value)),null)
+ pairs[0][0].ms=1200
+ pairs[0][0].hits=0
+ assert.equal(restoreStudy(JSON.stringify(value)),null)
+})

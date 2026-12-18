@@ -1,5 +1,7 @@
 # StockLens | 棚卸し差異を伝票まで追う
 
+[Fabric の設定を1画面で確認](https://stocklens-fabric-demo.rinenqa.workers.dev/#rebuild) · [空のワークスペースで300万明細から翌月の点検順までを再現する手順](docs/REBUILD.md)
+
 **[登録不要のデモを開く](https://stocklens-fabric-demo.rinenqa.workers.dev/)** · [ソースZIP](https://stocklens-fabric-demo.rinenqa.workers.dev/StockLens-source.zip) · [Power BIでの検証手順](docs/DETAIL.md) · [Fabric Sparkで300万行を再現](docs/FABRIC_LAB.md)
 
 **[朝の5品で見つかる伝票を比較](https://stocklens-fabric-demo.rinenqa.workers.dev/#morning)**　10月分と過去48か月で結果が逆転します。[月次集計から点検順までのFabricパイプラインと検証記録](docs/MONTHLY.md)も公開しています。

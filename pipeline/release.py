@@ -33,6 +33,7 @@ files+=['pipeline/october.py','pipeline/compare_month.py','pipeline/test_month.p
         'src/monthControl.json','src/monthCompare.jsx','src/monthScore.js','month.test.js','docs/MONTHLY.md']
 files+=['pipeline/priority.py','pipeline/priority_spark.py','pipeline/priority_build.py','fabric/StockLens-Priority.ipynb',
         'pipeline/test_priority.py','priority.test.js','src/priority.jsx','src/priorityRecord.json','src/priorityLogic.js','docs/PRIORITY.md']
+files+=['src/rebuild.jsx','src/rebuildLogic.js','rebuild.test.js','docs/REBUILD.md']
 files+=['src/study.jsx','src/studyLogic.js','pipeline/cycle_store.py','pipeline/cycle_next.py','pipeline/cycle_spark.py','pipeline/cycle_build.py','fabric/StockLens-Cycle.ipynb',
         'pipeline/test_cycle.py','src/cycle.jsx','src/cycle.css','src/cycleLogic.js','src/cycleRecord.json','src/measure.jsx','cycle.test.js','docs/CYCLE.md']
 assert '/api/cycle' not in html and '月次フォロー' in html

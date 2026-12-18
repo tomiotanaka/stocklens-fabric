@@ -1,5 +1,7 @@
 # 月次集計が成功したら、次の点検順を作る
 
+[Fabric の設定を1画面で確認](https://stocklens-fabric-demo.rinenqa.workers.dev/#rebuild) · [空のワークスペースで300万明細から翌月の点検順までを再現する手順](REBUILD.md)
+
 [公開デモで朝の5品を比較する](https://stocklens-fabric-demo.rinenqa.workers.dev/#morning)。「10月分」と「片栗粉の例を除いた48か月」を切り替え、5品と30品を比べます。保存した9月末の入力で順位を固定し、10月の結果を順位決定に使いません。「担当と再確認」で変更できる端末内の練習履歴とは独立しています。
 
 ## Fabric で同じ処理を組む

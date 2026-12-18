@@ -45,3 +45,15 @@
 .monthFlow{display:flex;list-style:none;gap:10px;padding:0}.monthFlow li{flex:1;border-left:3px solid #167962;padding:5px 10px;background:#f6f9fb}.monthFlow b{display:block}
 @media(max-width:640px){.monthFlow{display:grid;gap:6px}.monthFlow b{display:inline;margin-left:12px}.monthScore{gap:6px}.monthScore>div{padding:10px}.monthScore span{font-size:12px;display:block}.monthPick button{font-size:12px;padding:8px}.monthScore strong{font-size:26px}}
 .cy .monthPick label{white-space:nowrap;flex:none}.cy .monthPick select{width:auto;min-width:88px}
+.replay .cyRow strong,.replay .reOk{color:#006557;font-size:14px}
+.reSteps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.reSteps>div{display:flex;flex-direction:column;padding:16px;border:1px solid #d4e1ee;border-top:3px solid #2864ba;border-radius:10px}
+.reSteps b,.reSteps span{color:#2158a6;font-size:14px;display:flex;gap:6px;align-items:center}
+.reSteps h3{margin:6px 0}.reSteps span{margin-top:auto;padding-top:6px;font-weight:700}
+.reSteps>div:last-child{border-top-color:#00856b}.reSteps>div:last-child b{color:#006758}
+.reSteps label{display:flex;gap:9px;cursor:pointer;margin:6px 0}.reSteps input{width:17px;height:17px;flex:none;margin:3px 0}
+.reRecord{background:#edf6fa;border-radius:10px;padding:16px 18px;margin:15px 0}
+.reRecord dl{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0}
+.reRecord dt{color:#3b576e;font-size:13px}.reRecord dd{margin:3px 0 0;font-weight:700;font-size:21px}
+.replay details{margin-top:10px}
+@media(max-width:1000px){.reSteps{grid-template-columns:1fr}.reRecord dl{grid-template-columns:repeat(2,1fr)}}
