@@ -1,3 +1,4 @@
+import {Study} from './study'
 import {Cycle} from './cycle'
 import {Delta} from './delta'
 import {Lead,FabricAnalysis,Trials} from './fabric'
@@ -31,7 +32,7 @@ function Sidebar({page,go,menu}){
  <div className="foot">{page==='import'?'取込専用・端末内':'デモ用の架空データ'}</div>{page!=='import'&&<button className="link" onClick={()=>go('rules')}><CircleHelp/>集計ルール</button>}</nav>
 }
 function App(){
- const [page,view]=useState(previous.page??'home'),[b,setB]=useState(previous.b??-1),[m,setMonth]=useState(previous.followLatest?latest:previous.m??latest),[modal,show]=useState(null)
+ const [page,view]=useState(location.hash==='#priority'?'cycle':previous.page??'home'),[b,setB]=useState(previous.b??-1),[m,setMonth]=useState(previous.followLatest?latest:previous.m??latest),[modal,show]=useState(null)
  const [onlyMatched,filterMatches]=useState(false)
  const [menu,setMenu]=useState(false),[chat,toggle]=useState(()=>window.innerWidth>=1210)
  const [{records,error},update]=useState(loadPlans)
@@ -91,4 +92,4 @@ function App(){
  </div>
 }
 const container=document.getElementById('root')
-ready.then(()=>createRoot(container).render(<App/>)).catch(()=>{container.textContent='集計データを読み込めませんでした。最新版のChromeまたはSafariで開いてください。'})
+ready.then(()=>createRoot(container).render(location.hash==='#study'?<div className="cy slSolo"><Study/></div>:<App/>)).catch(()=>{container.textContent='集計データを読み込めませんでした。最新版のChromeまたはSafariで開いてください。'})

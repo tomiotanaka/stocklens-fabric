@@ -29,7 +29,9 @@ files+=['docs/IMPORT.md','src/importer.jsx','src/importer.css','src/importFiles.
 files+=['operations.test.js','cloud.test.js','variants.test.js','analysis.test.js','data.test.js','fabric.test.js','insights.test.js','selection.test.js']
 files+=['src/reconcile.js','src/importFabric.jsx','pipeline/import_bridge.py','pipeline/model_kit.py','pipeline/test_import_bridge.py','fabric/StockLens-import.dax']
 files+=['src/'+s for s in 'reviewPanel.jsx review.css reviews.js reviewDemo.js controlStats.json reviewStats.json'.split()]
-files+=['pipeline/cycle_store.py','pipeline/cycle_next.py','pipeline/cycle_spark.py','pipeline/cycle_build.py','fabric/StockLens-Cycle.ipynb',
+files+=['pipeline/priority.py','pipeline/priority_spark.py','pipeline/priority_build.py','fabric/StockLens-Priority.ipynb',
+        'pipeline/test_priority.py','priority.test.js','src/priority.jsx','src/priorityRecord.json','src/priorityLogic.js','docs/PRIORITY.md']
+files+=['src/study.jsx','src/studyLogic.js','pipeline/cycle_store.py','pipeline/cycle_next.py','pipeline/cycle_spark.py','pipeline/cycle_build.py','fabric/StockLens-Cycle.ipynb',
         'pipeline/test_cycle.py','src/cycle.jsx','src/cycle.css','src/cycleLogic.js','src/cycleRecord.json','src/measure.jsx','cycle.test.js','docs/CYCLE.md']
 assert '/api/cycle' not in html and '月次フォロー' in html
 files+=['pipeline/delta_read.py','pipeline/test_delta_read.py','src/delta.jsx','src/delta.css','src/deltaRecord.json']

@@ -1,3 +1,5 @@
+import {Priority,PriorityStory} from './priority'
+import {Study} from './study'
 import React,{useState,useRef,useEffect,useMemo} from 'react'
 import {ClipboardCheck,RefreshCw} from 'lucide-react'
 import {catalog,offices,label,server} from './data'
@@ -37,7 +39,7 @@ function Work({card,busy,submit}){
 export function Cycle(){
  const [local,stash]=useState(practice),[cloud,setCloud]=useState(null),[busy,lock]=useState(false),[msg,say]=useState('')
  const [team,filter]=useState(0),[pending,only]=useState(false),[wide,expand]=useState(false),[pick,select]=useState('58:70811')
- const [until,advance]=useState(()=>Math.max(58,...local.map(r=>r[0]+(r[5]?1:0)))),[tab,view]=useState('tasks'),[auto,watch]=useState(false)
+ const [until,advance]=useState(()=>Math.max(58,...local.map(r=>r[0]+(r[5]?1:0)))),[tab,view]=useState(location.hash==='#priority'?'story':'tasks'),[auto,watch]=useState(false)
  const running=useRef(false)
  const batches=cloud?.batches||demo.filter(a=>a[0]<=until)
  const events=cloud?.events||local
@@ -94,10 +96,11 @@ export function Cycle(){
  return <div className="cy">
   <section className="panel cyHeader">
    <div className="cyRow"><h2><ClipboardCheck size={21}/>棚卸しの差異を翌月まで追う</h2><span className="cyTag">{cloud?'OneLake 共有':'端末内の練習'} · 架空データ</span></div>
-   <p>担当区分別の一覧に依頼を届けます。メール送信、外部への通知、帳簿の変更はありません。</p>
-   <div className="cyButtons"><button aria-pressed={tab==='tasks'} onClick={()=>view('tasks')}>担当と再確認</button><button aria-pressed={tab==='measure'} onClick={()=>view('measure')}>時間と見逃しを測る</button></div>
+   <p>{tab==='story'?'2026年12月18日の予約実行で取得した架空データです。操作はこの画面だけに反映されます。':'担当区分別の一覧に依頼を届けます。メール送信、外部への通知、帳簿の変更はありません。'}</p>
+   <div className="cyButtons"><button aria-pressed={tab==='tasks'} onClick={()=>view('tasks')}>担当と再確認</button><button aria-pressed={tab==='priority'} onClick={()=>view('priority')}>翌月の点検順</button><button aria-pressed={tab==='story'} onClick={()=>view('story')}>Fabricの検証例</button><button aria-pressed={tab==='measure'} onClick={()=>view('measure')}>時間と見逃しを測る</button><button aria-pressed={tab==='study'} onClick={()=>view('study')}>3組の比較テスト</button></div>
   </section>
-  {tab==='measure'?<Measure/>:<>
+  {tab==='priority'&&server&&cloud&&<div className="cyRow"><button disabled={busy} className="link" onClick={()=>sync()}>最新の順位を照合</button><p role="status">{msg}</p></div>}
+ {tab==='story'?<PriorityStory/>:tab==='priority'?<Priority {...{batches,events,cloud,all}} open={id=>{select(id);filter(0);only(false);view('tasks')}}/>:tab==='study'?<Study/>:tab==='measure'?<Measure/>:<>
   <section className="panel cySync">
    <div className="cyRow"><strong>{label(batches.at(-1)[0])}まで · Delta v{batches.length-1} · {all.length}枚</strong>
    {!cloud&&<div className="cyRow">

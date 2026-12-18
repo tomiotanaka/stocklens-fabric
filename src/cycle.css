@@ -24,3 +24,15 @@
 .cyOptions{padding:8px 0}.cyOptions label{display:flex;background:#f2f6fc;padding:10px;border-radius:8px;cursor:pointer}
 .cyOptions label:has(:checked){background:#ddf6ee}.cyStudy .link{margin-left:14px}.cyStudy h3{margin:12px 0}
 @media(max-width:840px){.cyGrid{grid-template-columns:minmax(0,1fr)}.cyMini{display:none}.cy .panel{padding:15px}.cyNumbers{font-size:13px;padding:10px}.cyNumbers b{font-size:12px}.cy h2{font-size:18px}.cy .cyConnect{gap:10px}}
+.slTrial{font-variant-numeric:tabular-nums}.slTrial .cyOptions label{display:grid;grid-template-columns:24px 54px 1fr 1fr 84px;margin:5px 0}.slTrial .cyOptions b{color:#116051}.slTrial p{line-height:1.65;margin:10px 0}
+.slSolo{max-width:820px;margin:3vh auto;padding:10px}
+@media(max-width:680px){.slTrial .cyOptions label{grid-template-columns:18px 41px 1fr 1fr;gap:4px;font-size:12px;padding:10px 4px}.slTrial .cyOptions b{grid-column:3/5}.slTrial .cyOptions span{white-space:nowrap}.slTrial .cyOptions input{margin:0}.slSolo{margin:0 auto;padding:4px}}
+.cyPrior p,.cyPrior details{margin:12px 0;line-height:1.65}.cyPrior h3{margin:22px 0 8px}.cyPrior .slStat{padding:10px;background:#edf5ff;border-radius:10px}
+.slRank{display:grid;grid-template-columns:68px 1fr 72px 90px;align-items:center;gap:8px;padding:11px 12px;border-bottom:1px solid #e3eaf3}.slRank small{color:#526780}.slRank strong{color:#415a72;font-size:13px}.slHot{background:#dff7ef;color:#065745}.slHot b{font-size:18px}.cyPrior summary{cursor:pointer;color:#154ba0}
+@media(max-width:600px){.slRank{grid-template-columns:40px minmax(0,1fr) 44px 62px;gap:4px;padding:11px 0;font-size:12px}.slRank strong{font-size:11px}.slRank small{display:block}.slHot b{font-size:15px}}
+.slCompare{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr));margin:18px 0}
+.slCompare div{border:1px solid #dae5f2;border-radius:10px;padding:14px 18px;color:#344d66}
+.slCompare strong{display:block;color:#183254;font-size:29px;font-variant-numeric:tabular-nums;margin-top:5px}
+.slCompare div:nth-child(2){background:#e1f8ef;border-color:#a7e2ce}.slCompare div:nth-child(2) strong{color:#006451}
+.slStory .slStat{font-size:14px;margin:10px 0}.slStory .slStat p{margin:2px 0}.slStory .slStat:first-of-type{background:#fff6de}
+@media(max-width:610px){.slCompare{gap:5px}.slCompare div{padding:10px 5px;font-size:11px}.slCompare strong{font-size:23px}.slStory .slStat{font-size:13px}.slStory button.primary{font-size:13px}}

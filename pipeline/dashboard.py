@@ -101,7 +101,7 @@ class Handler(BaseHTTPRequestHandler):
         if not result.get('access_token'):
             return self.reply('OneLake に接続できません。', code=401)
         delta_auth = (result['access_token'], time.monotonic()+max(0,int(result.get('expires_in',300))-60))
-        return self.reply('OneLake に接続しました。元の画面で「4表を更新」を押してください。')
+        return self.reply('OneLake に接続しました。元の画面に戻り、「共有を開始」または「4表を更新」を押してください。')
 
     def delta_read(self):
         auth = delta_auth

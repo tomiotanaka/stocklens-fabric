@@ -139,4 +139,21 @@ def exchange(token,body):
             check(events[:len(proposed)]==proposed)
             replay(batches,events)
         return dict(batches=batches,events=events,revision=revision(),
+                    priority=verified_priority(token,url,batches,events),
                     elapsedMs=round(1000*(time.monotonic()-started)))
+
+def verified_priority(token,url,batches,events):
+    """Only a snapshot bound to these exact validated inputs may be called a Fabric result."""
+    from priority import fingerprint, reference
+    key=fingerprint(batches,events)
+    target=url.removesuffix('board.json')+'rank-v1-'+key+'.json'
+    try:
+        obj,tag=board_request(target,token)
+        if tag is None:
+            return {'status':'pending'}
+        expected={'version':1,'key':key,'asOf':batches[-1][0],'rows':reference(batches,events)}
+        compact=lambda x: json.dumps(x,separators=(',',':'),sort_keys=True)
+        check(compact(obj)==compact(expected))
+        return {'status':'verified',**expected}
+    except (CycleError,requests.RequestException,ValueError):
+        return {'status':'unavailable'}

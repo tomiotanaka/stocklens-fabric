@@ -2,6 +2,8 @@
 
 2026年12月18日、西日本の Fabric 評価版の独立したワークスペースで、既定の Lakehouse を指定し、[StockLens-Lab.ipynb](../fabric/StockLens-Lab.ipynb) のコード5セルを実行した。4表を Delta に保存後、読み直して値を照合した。最終出力は `STOCKLENS LAB VERIFIED`。セッションを停止し、再度開いて結果が保存されていることを確認した。
 
+[翌月の点検順](PRIORITY.md)は、追加の月次表と担当者の確認履歴を読み、Spark SQLで再集計する。
+
 ## 手元で用意するもの
 
 [環境の準備](REPRODUCE.md)に従い Python の依存関係と Node.js 22、npm の依存関係を用意する。ローカル Spark は不要。プロジェクト直下で次を実行する。

@@ -2,6 +2,8 @@
 
 **[登録不要のデモを開く](https://stocklens-fabric-demo.rinenqa.workers.dev/)** · [ソースZIP](https://stocklens-fabric-demo.rinenqa.workers.dev/StockLens-source.zip) · [Power BIでの検証手順](docs/DETAIL.md) · [Fabric Sparkで300万行を再現](docs/FABRIC_LAB.md)
 
+**[23位の片栗粉を、なぜ1位で点検するのか](https://stocklens-fabric-demo.rinenqa.workers.dev/#priority)**　「7月分を再確認済みにして比較」を押すと、優先を外した順位を試せます。Fabricの予約実行で算出した128品の順位と架空の判定を収録しています。[再現手順と検算値](docs/PRIORITY.md) · [3組の時間・見逃し比較](https://stocklens-fabric-demo.rinenqa.workers.dev/#study)
+
 **[翌月まで追う](docs/CYCLE.md)**　「月次フォロー」で7月の片栗粉 T70811 の担当、原因、対策を記録し「8月分を反映」。翌月も差異が残り「再確認」になります。T72012 では9月に差異がゼロになる例を試せます。「時間と見逃しを測る」で目視と一致表示を比較し、CSVに保存できます。
 
 **30秒で試す**　公開デモの「Delta照合」で各拠点5品のまま、継続確率を50%から25%へ。判定を優先すると、履歴順との発見数の差が64件増から201件減に逆転します。公開版は架空データの検算済み記録です。[接続版の手順](docs/FABRIC_LAB.md)では、OneLakeの4表から同じ値を直接取得できます。
