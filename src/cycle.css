@@ -1,0 +1,26 @@
+.cy{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);color:#182d49}
+.cy .panel{padding:22px;margin:0;min-width:0}
+.cy h2,.cyRow,.cyButtons,.cyMini button,.cyOptions label{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.cy .cyRow,.cyMini button{justify-content:space-between}
+.cy h2{font-size:20px}.cy h3{font-size:17px}
+.cy p,.cy label,.cy summary{font-size:14px;line-height:1.72;color:#465f78}
+.cy p{margin:10px 0}.cy summary{cursor:pointer;color:#1b52a5}.cy p:empty{display:none}
+.cy label{display:block;margin:8px 0;min-width:0}.cy label input{accent-color:#205ed0}
+.cy select{margin-top:4px;display:block;width:100%;min-width:0;max-width:100%;padding:9px 8px;border:1px solid #c8d6e4;border-radius:8px;background:white;color:#182f4d}
+.cyTag,.cyLabel{font-size:13px;font-weight:700}.cyTag{border-radius:18px;color:#006451;background:#dff6ee;padding:6px 11px}
+.cyHeader{border-top:3px solid #2373cc}.cyButtons button,.cyMini button{font-size:14px;border:1px solid #d7e2eb;padding:8px 12px;border-radius:8px}
+.cyButtons button[aria-pressed=true],.cyMini button[aria-pressed=true]{border-color:#407dda;color:#164eac;background:#eff6ff;font-weight:700}
+.cyGrid{display:grid;grid-template-columns:minmax(245px,1fr) minmax(0,2fr);align-items:start;gap:16px}
+.cyMini{display:grid;gap:6px;margin-top:12px}.cyMini button{width:100%}.cyMini span{font-size:12px}
+.cyWork h2{margin-top:14px}.cyNumbers{display:grid;grid-template-columns:1.4fr 1fr .8fr .8fr;gap:12px 5px;font-size:14px;text-align:right;background:#f3f7fb;padding:14px;border-radius:10px}
+.cyNumbers b{color:#48647e;font-size:13px}.cyNumbers :nth-child(4n+1){text-align:left}
+.cyTrail{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0;padding:0;list-style:none;counter-reset:steps}
+.cyTrail li{font-size:13px;border-radius:6px;background:#f0f3f7;padding:7px;color:#4b637b;counter-increment:steps}
+.cyTrail li:before{content:counter(steps) ' '}.cyTrail .checked{color:#006653;background:#dcf6ec}.cyTrail .checked:before{content:'✓ '}
+.cyResult,.cy p[role=status]:not(:empty){background:#fff3d9;border-radius:8px;padding:12px}
+.cyWork .cyRow:last-child{align-items:end;justify-content:flex-start;gap:16px}.cyWork label{margin:0}
+.cy button:disabled{opacity:.45;cursor:not-allowed}.cy .link{font-size:14px}
+.cy .cyConnect{justify-content:flex-start;gap:18px;margin:10px 0}
+.cyOptions{padding:8px 0}.cyOptions label{display:flex;background:#f2f6fc;padding:10px;border-radius:8px;cursor:pointer}
+.cyOptions label:has(:checked){background:#ddf6ee}.cyStudy .link{margin-left:14px}.cyStudy h3{margin:12px 0}
+@media(max-width:840px){.cyGrid{grid-template-columns:minmax(0,1fr)}.cyMini{display:none}.cy .panel{padding:15px}.cyNumbers{font-size:13px;padding:10px}.cyNumbers b{font-size:12px}.cy h2{font-size:18px}.cy .cyConnect{gap:10px}}

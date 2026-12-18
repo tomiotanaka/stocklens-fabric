@@ -123,6 +123,26 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             delta_lock.release()
 
+    def cycle(self):
+        auth = delta_auth
+        if not auth or auth[1]<=time.monotonic():
+            return self.reply('OneLake に接続してください。',code=401)
+        if self.headers.get_content_type()!='application/json':
+            return self.reply(code=415)
+        try:
+            size=int(self.headers.get('Content-Length','0'))
+            if not 0<size<=512:return self.reply(code=413)
+            body=json.loads(self.rfile.read(size))
+            from cycle_store import exchange, CycleError
+            try:
+                result=exchange(auth[0],body)
+                if delta_auth is not auth:return self.reply('再接続してください。',code=401)
+                return self.reply(json.dumps(result,separators=(',',':')),'application/json')
+            except CycleError as exc:
+                return self.reply(str(exc),code=exc.code)
+        except Exception:
+            return self.reply('月次データと確認履歴を再取得してください。',code=502)
+
     def shared_review(self):
         if self.headers.get_content_type() != 'application/json':
             return self.reply(code=415)
@@ -200,6 +220,7 @@ class Handler(BaseHTTPRequestHandler):
         global pending,client,storage_auth,bridge_auth,delta_auth
         if not self.valid():return self.reply(code=403)
         if self.path!='/callback' and self.headers.get('Origin')!=BASE:return self.reply(code=403)
+        if self.path=='/api/cycle':return self.cycle()
         if self.path=='/api/delta':return self.delta_read()
         if self.path=='/api/delta-disconnect':
             with lock:

@@ -12,7 +12,7 @@
 
 出力先は `artifacts/lab-kit`。同名フォルダを上書きしないため、再生成時は `--out artifacts/lab-kit-2` など新しい場所を指定する。元の帳票には触れず、一時ディレクトリで合成データを生成する。manifest.json に4ファイルの SHA-256 が入る。
 
-1. [Fabric の試用条件](https://learn.microsoft.com/ja-jp/fabric/fundamentals/fabric-trial)を確認し、利用可能な容量に自分だけの検証用ワークスペースを作る。今回の実行では有料容量や自動更新スケジュールを設定していない。
+1. [Fabric の試用条件](https://learn.microsoft.com/ja-jp/fabric/fundamentals/fabric-trial)を確認し、利用可能な容量に自分だけの検証用ワークスペースを作る。この4表は手動実行。[月次フォロー](CYCLE.md)は別の追記専用表と共有用フォルダを使い、期限付きで月次実行を設定した。
 2. 新しい Lakehouse を用意する。Files 直下に **stocklens_detail.parquet、stocklens_ledger.parquet、cases.jsonl** だけをアップロードする。既存の同名ファイルは置き換えない。
 3. ワークスペースで「インポート」→「ノートブック」→「コンピューターから」で **StockLens-Lab.ipynb** を選ぶ。「データ項目の追加」から手順2の Lakehouse を既定にする。
 4. 内容と接続先を確認して「すべて実行」を選ぶ。最終セルの `PASS DELTA` が4回と `STOCKLENS LAB VERIFIED` を確認してセッションを停止する。既存表は上書きせず読み直す。結果が違うときは入力を確認し、新規の Lakehouse で試す。

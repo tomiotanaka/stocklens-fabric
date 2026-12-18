@@ -1,3 +1,4 @@
+import {Cycle} from './cycle'
 import {Delta} from './delta'
 import {Lead,FabricAnalysis,Trials} from './fabric'
 import {Experiments} from './experiments'
@@ -20,7 +21,7 @@ import './style.css'
 import {Importer} from './importer'
 import {FileUp} from 'lucide-react'
 const nav=[
- ['home','ダッシュボード',House],['import','データ取込',FileUp],['dax','Fabric分析',CloudCheck],['delta','Delta照合',Database],['branches','営業所別分析',ChartNoAxesColumnIncreasing],
+ ['home','ダッシュボード',House],['import','データ取込',FileUp],['dax','Fabric分析',CloudCheck],['delta','Delta照合',Database],['cycle','月次フォロー',ClipboardCheck],['branches','営業所別分析',ChartNoAxesColumnIncreasing],
  ['forecast','翌月予測',CalendarSearch],['variants','5条件比較',FlaskConical],['rep','反復試験',Repeat2],['national','全社TOP30',Trophy],['similar','類似差異',ScanSearch],['ledger','伝票照合',ReceiptText],['products','商品別分析',Box],
  ['focus','重点確認リスト',ClipboardCheck],['actions','改善管理',RefreshCw],['savings','効果試算',Calculator],['performance','Fabric検証',Gauge],['report','レポート',FileText]
 ]
@@ -38,7 +39,7 @@ function App(){
  const [audit,setAudit]=useState(previous.audit??false)
  const importing=page==='import'
  const [started,start]=useState(false)
- const lab=['import','variants','dax','rep','delta'].includes(page)
+ const lab=['import','variants','dax','rep','delta','cycle'].includes(page)
  const scope=page==='national'?-1:b
  const rows=useMemo(()=>products(m,scope),[m,scope])
  function go(id,matched=false){
@@ -75,10 +76,10 @@ function App(){
  {!lab&&!chat&&<button className="openAI" onClick={()=>toggle(true)} aria-label="AIアシスタントを開く"><Sparkles/>AI</button>}
  {page==='home'&&<button className="link importLaunch" onClick={()=>go('import')}><FileUp size={16}/>Excel・CSV取込</button>}
  {lab&&<button className="link labLink" onClick={()=>go('home')}>{importing?'デモに戻る':'ダッシュボードへ'} <ArrowRight/></button>}
- </header>{started&&<div hidden={!importing}><Importer/></div>}{!importing&&page!=='variants'&&page!=='delta'&&<Sync remember={()=>rememberFilters({page,m,b,audit,followLatest:m===latest})}/>}
+ </header>{started&&<div hidden={!importing}><Importer/></div>}{!importing&&page!=='variants'&&page!=='delta'&&page!=='cycle'&&<Sync remember={()=>rememberFilters({page,m,b,audit,followLatest:m===latest})}/>}
  {amounts&&['home','branches','national'].includes(page)&&<div className="opsRibbon"><b>{operationSource} · {label(m)}</b><span>差引 {yen(amounts.net)}</span><span>絶対差異 {yen(amounts.gross)}</span><span>拠点内の相殺分 {yen(amounts.hidden)}</span></div>}
  {page==='home'&&<>{m===latest&&<Lead b={b} open={()=>go('dax')}/>}<div className="homeLinks"><button className="launch30"  onClick={()=>go('forecast')}><CalendarSearch size={21}/><b>翌月、どの30商品から点検する？</b><span>候補と選定理由を見る <ArrowRight size={16}/></span></button><button className="compareLink" onClick={()=>go('variants')}><FlaskConical size={18}/>1,500万明細の比較</button></div><button className="link" onClick={()=>go('ledger',true)}>原票を確認して翌月の点検に反映 <ArrowRight size={15}/></button><Metrics {...{m,b,go,products:rows}}/><div className="charts"><Trend {...{b,m,setMonth}}/><Rank {...{m,b,select,go}}/></div></>}
- {importing?null:page==='delta'?<Delta {...{live,setLive,detail}} open={(site,period)=>{setMonth(period);select(site)}}/>:page==='dax'?<FabricAnalysis b={b} detail={detail} ledger={site=>{setB(site);go('ledger',true)}} national={()=>go('national')} forecast={site=>{setB(site);setMonth(latest);go('forecast')}}/>:
+ {importing?null:page==='cycle'?<Cycle/>:page==='delta'?<Delta {...{live,setLive,detail}} open={(site,period)=>{setMonth(period);select(site)}}/>:page==='dax'?<FabricAnalysis b={b} detail={detail} ledger={site=>{setB(site);go('ledger',true)}} national={()=>go('national')} forecast={site=>{setB(site);setMonth(latest);go('forecast')}}/>:
  page==='rep'?<Trials/>:page==='variants'?<Experiments repeat={()=>go('rep')} initial={b} back={site=>{setB(site);go('forecast')}}/>:page==='performance'?<Performance/>:page==='savings'?<Savings {...{m,b,go}}/>:page==='ledger'?<Ledger key={b+'-'+m+'-'+onlyMatched} matched={onlyMatched} draft={(i,site,plan)=>show({...createDraft(i,site,m),plan,document:true})} {...{m,b,detail}}/>:page==='forecast'?<Predictions key={b+'-'+m} {...{m,b,detail,go,audit,setAudit}} select={id=>{setB(id);window.scrollTo(0,0)}}/>:
  page==='actions'?<Improvements {...{m,b,records,edit:show,error,go,detail}}/>:
  page==='similar'?<Similar key={b+'-'+m} {...{m,b,detail}}/>:page==='branches'?<OfficeTable {...{m,b,select}}/>:<ProductTable key={page+'-'+scope} {...{page,m,b:scope,go,detail,products:rows}}/>}
