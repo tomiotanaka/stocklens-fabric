@@ -32,7 +32,7 @@ function Sidebar({page,go,menu}){
  <div className="foot">{page==='import'?'取込専用・端末内':'デモ用の架空データ'}</div>{page!=='import'&&<button className="link" onClick={()=>go('rules')}><CircleHelp/>集計ルール</button>}</nav>
 }
 function App(){
- const [page,view]=useState(location.hash==='#priority'?'cycle':previous.page??'home'),[b,setB]=useState(previous.b??-1),[m,setMonth]=useState(previous.followLatest?latest:previous.m??latest),[modal,show]=useState(null)
+ const [page,view]=useState(['#morning','#priority'].includes(location.hash)?'cycle':previous.page??'home'),[b,setB]=useState(previous.b??-1),[m,setMonth]=useState(previous.followLatest?latest:previous.m??latest),[modal,show]=useState(null)
  const [onlyMatched,filterMatches]=useState(false)
  const [menu,setMenu]=useState(false),[chat,toggle]=useState(()=>window.innerWidth>=1210)
  const [{records,error},update]=useState(loadPlans)

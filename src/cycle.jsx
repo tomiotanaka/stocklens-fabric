@@ -1,9 +1,11 @@
+import {MonthCompare} from './monthCompare'
 import {Priority,PriorityStory} from './priority'
 import {Study} from './study'
 import React,{useState,useRef,useEffect,useMemo} from 'react'
 import {ClipboardCheck,RefreshCw} from 'lucide-react'
 import {catalog,offices,label,server} from './data'
-import demo from './cycleRecord.json'
+import recordedMonths from './cycleRecord.json'
+import october from './octoberRecord.json'
 import {cards,record,teams,causes,remedies,same,docId} from './cycleLogic'
 import {Measure} from './measure'
 import './cycle.css'
@@ -36,10 +38,11 @@ function Work({card,busy,submit}){
   {stage==='再確認'&&<button className="primary" disabled={busy} onClick={()=>submit(card,1)}>翌月の再確認を記録</button>}
  </section>
 }
+const demo=[...recordedMonths,october.month]
 export function Cycle(){
  const [local,stash]=useState(practice),[cloud,setCloud]=useState(null),[busy,lock]=useState(false),[msg,say]=useState('')
  const [team,filter]=useState(0),[pending,only]=useState(false),[wide,expand]=useState(false),[pick,select]=useState('58:70811')
- const [until,advance]=useState(()=>Math.max(58,...local.map(r=>r[0]+(r[5]?1:0)))),[tab,view]=useState(location.hash==='#priority'?'story':'tasks'),[auto,watch]=useState(false)
+ const [until,advance]=useState(()=>Math.max(58,...local.map(r=>r[0]+(r[5]?1:0)))),[tab,view]=useState(location.hash==='#morning'?'morning':location.hash==='#priority'?'story':'tasks'),[auto,watch]=useState(false)
  const running=useRef(false)
  const batches=cloud?.batches||demo.filter(a=>a[0]<=until)
  const events=cloud?.events||local
@@ -95,19 +98,19 @@ export function Cycle(){
  }
  return <div className="cy">
   <section className="panel cyHeader">
-   <div className="cyRow"><h2><ClipboardCheck size={21}/>棚卸しの差異を翌月まで追う</h2><span className="cyTag">{cloud?'OneLake 共有':'端末内の練習'} · 架空データ</span></div>
-   <p>{tab==='story'?'2026年12月18日の予約実行で取得した架空データです。操作はこの画面だけに反映されます。':'担当区分別の一覧に依頼を届けます。メール送信、外部への通知、帳簿の変更はありません。'}</p>
-   <div className="cyButtons"><button aria-pressed={tab==='tasks'} onClick={()=>view('tasks')}>担当と再確認</button><button aria-pressed={tab==='priority'} onClick={()=>view('priority')}>翌月の点検順</button><button aria-pressed={tab==='story'} onClick={()=>view('story')}>Fabricの検証例</button><button aria-pressed={tab==='measure'} onClick={()=>view('measure')}>時間と見逃しを測る</button><button aria-pressed={tab==='study'} onClick={()=>view('study')}>3組の比較テスト</button></div>
+   <div className="cyRow"><h2><ClipboardCheck size={21}/>棚卸しの差異を翌月まで追う</h2><span className="cyTag">{tab==='morning'||tab==='story'?'検証記録':cloud?'OneLake 共有':'端末内の練習'} · 架空データ</span></div>
+   <p>{tab==='morning'?'数量が一致する伝票を、2つの点検順で比べます。':tab==='story'?'2026年12月18日の予約実行で取得した架空データです。操作はこの画面だけに反映されます。':'担当区分別の一覧に依頼を届けます。メール送信、外部への通知、帳簿の変更はありません。'}</p>
+   <div className="cyButtons"><button aria-pressed={tab==='tasks'} onClick={()=>view('tasks')}>担当と再確認</button><button aria-pressed={tab==='morning'} onClick={()=>view('morning')}>朝の5品を比較</button><button aria-pressed={tab==='priority'} onClick={()=>view('priority')}>翌月の点検順</button><button aria-pressed={tab==='story'} onClick={()=>view('story')}>Fabricの検証例</button><button aria-pressed={tab==='measure'} onClick={()=>view('measure')}>時間と見逃しを測る</button><button aria-pressed={tab==='study'} onClick={()=>view('study')}>3組の比較テスト</button></div>
   </section>
   {tab==='priority'&&server&&cloud&&<div className="cyRow"><button disabled={busy} className="link" onClick={()=>sync()}>最新の順位を照合</button><p role="status">{msg}</p></div>}
- {tab==='story'?<PriorityStory/>:tab==='priority'?<Priority {...{batches,events,cloud,all}} open={id=>{select(id);filter(0);only(false);view('tasks')}}/>:tab==='study'?<Study/>:tab==='measure'?<Measure/>:<>
+ {tab==='morning'?<MonthCompare cloud={cloud}/>:tab==='story'?<PriorityStory/>:tab==='priority'?<Priority {...{batches,events,cloud,all}} open={id=>{select(id);filter(0);only(false);view('tasks')}}/>:tab==='study'?<Study/>:tab==='measure'?<Measure/>:<>
   <section className="panel cySync">
    <div className="cyRow"><strong>{label(batches.at(-1)[0])}まで · Delta v{batches.length-1} · {all.length}枚</strong>
    {!cloud&&<div className="cyRow">
-    {until<60&&<button className="link" onClick={()=>advance(until+1)}>{until===58?'8月分を反映':'9月分を反映'} →</button>}
+    {until<61&&<button className="link" onClick={()=>advance(until+1)}>{until===58?'8月分を反映':until===59?'9月分を反映':'10月分を反映'} →</button>}
     {until>58&&<button className="link" onClick={()=>{advance(58);select('58:70811')}}>7月までの表示に戻す</button>}
    </div>}</div>
-   {!cloud&&<p>{until===58?'7月の片栗粉 T70811 で担当に依頼し、原因と対策を記録してから8月分を反映します。':until===59?'次に8月の片栗粉 T72012 でも担当・原因・対策を記録し、9月分を反映してみましょう。':'9月は検証用に作成した追加月です。T70811 と T72012 で、翌月の数量を比べてください。'}</p>}
+   {!cloud&&<p>{until===58?'7月の片栗粉 T70811 で担当に依頼し、原因と対策を記録してから8月分を反映します。':until===59?'次に8月の片栗粉 T72012 でも担当・原因・対策を記録し、9月分を反映してみましょう。':until===61?'10月はパイプラインで追加した月です。「翌月の点検順」で11月の135品を確認できます。':'9月は検証用に作成した追加月です。T70811 と T72012 で、翌月の数量を比べてください。'}</p>}
    {server&&<div className="cyRow cyConnect">
     <form method="post" action="/connect-delta" target="_blank" rel="noopener"><button className="link" disabled={busy}>OneLake に接続</button></form>
     <button className="link" disabled={busy} onClick={()=>{watch(true);sync()}}><RefreshCw size={14}/>{busy?'同期中…':cloud?'再取得':'共有を開始'}</button>
