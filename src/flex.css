@@ -1,0 +1,24 @@
+.slFlex{padding:20px;border-top:3px solid #2171ce;min-width:0;overflow-wrap:anywhere}
+.flTitle,.flActions,.flRow,.slFlex h3{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.flTitle,.flRow{justify-content:space-between}
+.flTitle span,.flActions span,.slFlex strong{font-weight:700;color:#006958;font-size:14px}
+.slFlex p,.flRow,.slFlex summary,.flItem span{font-size:14px;line-height:1.7;color:#445d76;margin:10px 0}
+.flGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+.flGrid>div{padding:16px;border:1px solid #d6e2ec;background:#f8fbff;border-radius:12px;min-width:0}
+.flGrid>div:last-child{background:#f1faf7;border-color:#ccebe3}
+.slFlex h3{font-size:16px;margin:0 0 12px;color:#214e89}
+.slFlex select,.slFlex input{width:100%;min-width:0;max-width:100%;padding:8px;border-radius:7px;border:1px solid #bbd0e3;background:white;font-size:14px}
+.flItem{padding:7px 0;border-top:1px solid #d0e7de}.flItem span{display:block;margin:0}
+.slFlex summary{cursor:pointer;color:#1b57a1}
+@media(max-width:980px){.flGrid{grid-template-columns:1fr}.slFlex{padding:16px}}
+.flMap{font-size:14px;margin:14px 0;min-width:0}.flMap summary{color:#174d93;cursor:pointer;font-weight:600}
+.flMap button{border:1px solid #b7c9e0;color:#34506e;border-radius:8px;background:white;font-size:14px;padding:8px;margin-top:8px}
+.flMap button[aria-pressed=true]{background:#1859af;color:white;border-color:#1859af}
+.flPath{display:flex;align-items:center;gap:10px;margin:14px 0;color:#1a497b}
+.flPath b{flex:1;padding:14px 8px;text-align:center;background:#edf5fe;border-radius:9px}
+.flPath b:last-child{background:#e1f6ef;color:#006653}
+@media(max-width:760px){.flPath{flex-direction:column}.flPath svg{transform:rotate(90deg)}.flPath b{width:100%}}
+.slFlex .rvForm{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.slFlex .rvForm label{min-width:0;display:grid;gap:4px;font-size:13px;color:#304d6f}
+.slFlex .rvForm button{background:#1859af;color:white;border-radius:8px;padding:9px;font-size:14px}
+.slFlex .rvForm button:disabled{background:#dce4ef;color:#485f78}

@@ -125,7 +125,7 @@ function Recheck({ month, all, marks }) {
     </details>
   )
 }
-function Verdict({ d, mark, save }) {
+export function Verdict({ d, mark, save }) {
   const [s, r, a] = mark ?? [0, 0, 0]
   const [status, set] = useState(s),
     [why, cause] = useState(r),

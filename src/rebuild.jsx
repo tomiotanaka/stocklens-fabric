@@ -1,5 +1,6 @@
 import React,{useState} from 'react'
 import {Database,GitBranch,ListChecks} from 'lucide-react'
+import {FabricRoute} from './fabricRoute'
 import {server} from './data'
 import {checkRebuild} from './rebuildLogic'
 
@@ -27,6 +28,7 @@ export function Rebuild(){
  return <section className="panel replay">
   <div className="cyRow"><h2>Fabric で月次更新を再現する</h2><strong aria-live="polite">手順の確認　{checked.length} / 6</strong></div>
   <p>空の検証環境で始めます。チェックは手元のメモです。画面を離れると消えます。</p>
+  <FabricRoute/>
   <div className="reSteps">{steps.map(([Icon,title,name,...items],i)=>
    <div key={name}><b><Icon size={18}/>0{i+1}　{title}</b><h3>{name}</h3>
    {items.map(text=><label key={text}><input type="checkbox" checked={checked.includes(text)} onChange={e=>set(e.target.checked?[...checked,text]:checked.filter(t=>t!==text))}/>{text}</label>)}

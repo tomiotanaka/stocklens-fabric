@@ -1,5 +1,7 @@
 # Excel・CSV のデータ取込
 
+**[棚卸しの伝票から翌月の点検順を試す](https://stocklens-fabric-demo.rinenqa.workers.dev/#monthly)**　2拠点から3拠点に増える見本で判定と順位の関係を試せます。[自社帳票の取り込みとFabricでの検算](FLEX.md)
+
 [StockLens を開く](https://stocklens-fabric-demo.rinenqa.workers.dev/) →「Excel・CSV取込」。単体HTMLでも使えます。Microsoft認証や外部AIは不要です。勤務先のデータは社内の利用ルールに従ってください。まずは見本で確認できます。
 
 ## 最初の1件

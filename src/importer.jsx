@@ -23,6 +23,8 @@ import {
   savedConfig,
   profileKey,
 } from './importModel'
+import {Flex} from './flex'
+import {walk,sampleData} from './flexLogic'
 import { FabricCheck } from './importFabric'
 import { signSummary, displayQty } from './reconcile'
 import { server } from './data'
@@ -704,14 +706,15 @@ function Results({ data, guided, marks, update, company }) {
   )
 }
 export function Importer() {
-  const [data, setData] = useState(emptyData),
+  const monthly=location.hash==='#monthly'
+  const [data, setData] = useState(()=>monthly?sampleData():emptyData()),
     [book, setBook] = useState(null),
     [allProfiles, setProfiles] = useState(load)
   const [marks, update] = useState(new Map())
   const [company, selectCompany] = useState('')
   const [adding, createCompany] = useState(false)
   const [draft, rename] = useState('')
-  const [guided, guide] = useState(false)
+  const [guided, guide] = useState(monthly)
   const companies = Array.from(new Set(allProfiles.map((p) => p.company).filter(Boolean)))
   if (company && !companies.includes(company)) companies.push(company)
   const profiles = allProfiles.filter((p) => (p.company || '') === company)
@@ -808,6 +811,7 @@ export function Importer() {
             ? '通常は端末内で集計します。Fabric照合で明示的に指定した場合のみ数値を送信します。再読み込みで明細は消えます。'
             : '端末内だけで集計します。Fabricや外部AIには送信しません。ページの再読み込み・終了で明細は消えます。'}
       </div>
+      {!!data.inventory.size && !!data.ledger.size && !book && <Flex key={version} {...{data,marks,company,update}}/>}
       {!filled && !book && (
         <section className="panel imStack">
           <div className="imLine">
@@ -819,6 +823,7 @@ export function Importer() {
               2拠点の照合を体験 <ArrowRight size={16} />
             </button>
           </div>
+          <button className="secondary" disabled={busy} onClick={()=>tutorial(walk)}>拠点が増える月を試す <ArrowRight size={16}/></button>
           <div className="imScenarios">
             {scenarios.map((item) => (
               <button key={item.label} disabled={busy} onClick={() => tutorial(item)}>

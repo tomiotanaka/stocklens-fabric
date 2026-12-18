@@ -33,6 +33,9 @@ files+=['pipeline/october.py','pipeline/compare_month.py','pipeline/test_month.p
         'src/monthControl.json','src/monthCompare.jsx','src/monthScore.js','month.test.js','docs/MONTHLY.md']
 files+=['pipeline/priority.py','pipeline/priority_spark.py','pipeline/priority_build.py','fabric/StockLens-Priority.ipynb',
         'pipeline/test_priority.py','priority.test.js','src/priority.jsx','src/priorityRecord.json','src/priorityLogic.js','docs/PRIORITY.md']
+assert '/api/flex' not in html and '伝票から翌月の点検順へ' in html
+files+=['src/flexLogic.js','src/flex.jsx','src/flex.css','src/flexRecord.json','src/fabricRoute.jsx','flex.test.js',
+        'pipeline/flex_read.py','pipeline/flex_spark.py','pipeline/flex_build.py','pipeline/test_flex.py','fabric/StockLens-Flex.ipynb','docs/FLEX.md']
 files+=['src/rebuild.jsx','src/rebuildLogic.js','rebuild.test.js','docs/REBUILD.md']
 files+=['src/study.jsx','src/studyLogic.js','pipeline/cycle_store.py','pipeline/cycle_next.py','pipeline/cycle_spark.py','pipeline/cycle_build.py','fabric/StockLens-Cycle.ipynb',
         'pipeline/test_cycle.py','src/cycle.jsx','src/cycle.css','src/cycleLogic.js','src/cycleRecord.json','src/measure.jsx','cycle.test.js','docs/CYCLE.md']

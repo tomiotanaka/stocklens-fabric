@@ -1,5 +1,7 @@
 # StockLens | 棚卸し差異を伝票まで追う
 
+**[棚卸しの伝票から翌月の点検順を試す](https://stocklens-fabric-demo.rinenqa.workers.dev/#monthly)**　2拠点から3拠点に増える見本で判定と順位の関係を試せます。[自社帳票の取り込みとFabricでの検算](docs/FLEX.md)
+
 [Fabric の設定を1画面で確認](https://stocklens-fabric-demo.rinenqa.workers.dev/#rebuild) · [空のワークスペースで300万明細から翌月の点検順までを再現する手順](docs/REBUILD.md)
 
 **[登録不要のデモを開く](https://stocklens-fabric-demo.rinenqa.workers.dev/)** · [ソースZIP](https://stocklens-fabric-demo.rinenqa.workers.dev/StockLens-source.zip) · [Power BIでの検証手順](docs/DETAIL.md) · [Fabric Sparkで300万行を再現](docs/FABRIC_LAB.md)

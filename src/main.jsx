@@ -29,17 +29,17 @@ const nav=[
 function Sidebar({page,go,menu}){
  return <nav className={menu?'open':''}><button className="brand" onClick={()=>go('home')}>Stock<span>Lens</span></button>
  {nav.filter(([id])=>page!=='import'||['home','import'].includes(id)).map(([id,name,Icon])=><button key={id} aria-current={page===id?'page':undefined} onClick={()=>go(id)}><Icon/>{page==='import'&&id==='home'?'デモに戻る':name}</button>)}
- <div className="foot">{page==='import'?'取込専用・端末内':'デモ用の架空データ'}</div>{page!=='import'&&<button className="link" onClick={()=>go('rules')}><CircleHelp/>集計ルール</button>}</nav>
+ <div className="foot">{page==='import'?'取込専用':'デモ用の架空データ'}</div>{page!=='import'&&<button className="link" onClick={()=>go('rules')}><CircleHelp/>集計ルール</button>}</nav>
 }
 function App(){
- const [page,view]=useState(['#morning','#priority','#rebuild'].includes(location.hash)?'cycle':previous.page??'home'),[b,setB]=useState(previous.b??-1),[m,setMonth]=useState(previous.followLatest?latest:previous.m??latest),[modal,show]=useState(null)
+ const [page,view]=useState(location.hash==='#monthly'?'import':['#morning','#priority','#rebuild'].includes(location.hash)?'cycle':previous.page??'home'),[b,setB]=useState(previous.b??-1),[m,setMonth]=useState(previous.followLatest?latest:previous.m??latest),[modal,show]=useState(null)
  const [onlyMatched,filterMatches]=useState(false)
  const [menu,setMenu]=useState(false),[chat,toggle]=useState(()=>window.innerWidth>=1210)
  const [{records,error},update]=useState(loadPlans)
  const [live,setLive]=useState(null)
  const [audit,setAudit]=useState(previous.audit??false)
  const importing=page==='import'
- const [started,start]=useState(false)
+ const [started,start]=useState(importing)
  const lab=['import','variants','dax','rep','delta','cycle'].includes(page)
  const scope=page==='national'?-1:b
  const rows=useMemo(()=>products(m,scope),[m,scope])
