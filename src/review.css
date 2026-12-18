@@ -144,3 +144,28 @@
   padding: 3px;
   margin: -3px;
 }
+.rvExample {
+  padding: 5px 12px;
+  border: 1px solid #bcd7e5;
+  border-radius: 10px;
+  background: #fff;
+  margin: 10px 0;
+}
+.rvOffices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 10px;
+}
+.rvOffices > div {
+  padding: 12px;
+  border-radius: 8px;
+  background: #edf5ff;
+}
+.rvOffices > div + div {
+  background: #e9f7f4;
+}
+.rvExample p[role=status] {
+  font-weight: 600;
+  color: #183955;
+}
+.rvExample a, .rvProof a { color: #10549a; text-underline-offset: 3px; }

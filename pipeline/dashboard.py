@@ -6,6 +6,21 @@ from threading import Lock, Thread
 import json, time, os, msal
 from fabric_sync import ROOT,STORE,SNAP,SCOPE,query_client,sync,SyncError
 
+from review_store import Blob, LocalLab, ReviewError, record, SCOPE as BLOB_SCOPE
+
+LAB_SETTINGS = STORE / 'review-storage.json'
+storage_auth = None
+
+
+def storage_account():
+    try:
+        account = json.loads(LAB_SETTINGS.read_text())['account']
+        Blob(account, '')
+        return account
+    except (OSError, KeyError, TypeError, ValueError, ReviewError):
+        return None
+
+
 BASE='http://localhost:8765'
 SETTINGS=STORE/'ids.json'
 STORE.mkdir(parents=True,exist_ok=True)
@@ -71,6 +86,35 @@ class Handler(BaseHTTPRequestHandler):
         if not remember_bridge(cfg,result):
             return self.reply('接続できませんでした。元のタブで再試行してください。',code=401)
         self.reply('StockLens と Power BI の接続が完了しました。このタブを閉じて元の画面で照合を開始してください。')
+    def storage_reply(self, result, account):
+        global storage_auth
+        if not account or storage_account() != account or not result.get('access_token'):
+            return self.reply('共有先に接続できません。設定と権限を確認してください。', code=401)
+        storage_auth = (account, result['access_token'],
+                        time.monotonic() + max(0, int(result.get('expires_in', 300)) - 60))
+        return self.reply('共有先に接続しました。元の画面で「共有結果を取得」を押してください。')
+
+    def shared_review(self):
+        if self.headers.get_content_type() != 'application/json':
+            return self.reply(code=415)
+        try:
+            size = int(self.headers.get('Content-Length', 0))
+            if not 0 < size <= 128:
+                return self.reply(code=413)
+            args = json.loads(self.rfile.read(size))
+            if self.path == '/api/review-lab':
+                store = LocalLab()
+            else:
+                auth = storage_auth
+                if not auth or auth[2] <= time.monotonic() or auth[0] != storage_account():
+                    return self.reply('先に Azure 共有に接続してください。', code=401)
+                store = Blob(auth[0], auth[1])
+            return self.reply(json.dumps(record(args, store)), 'application/json')
+        except ReviewError as e:
+            return self.reply(str(e), code=e.status)
+        except Exception:
+            return self.reply('通信または保存先を確認し、共有結果を再取得してください。', code=502)
+
     def import_query(self):
         if not connected():
             return self.reply('先に Microsoft に接続してください。',code=401)
@@ -115,6 +159,8 @@ class Handler(BaseHTTPRequestHandler):
             if not SETTINGS.exists():return self.jump('/setup')
             page=ROOT/'preview'/'index.html'
             return self.reply(page.read_bytes(),'text/html')
+        if path=='/api/review-config':
+            return self.reply(json.dumps({'configured': bool(storage_account())}), 'application/json')
         if path=='/api/connection':return self.reply(json.dumps({'ready':connected()}),'application/json')
         if path=='/api/status':
             return self.reply(json.dumps(dict(status,available=SNAP.exists())),'application/json')
@@ -122,13 +168,18 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(SNAP.read_bytes(),'application/json')
         return self.reply(code=404)
     def do_POST(self):
-        global pending,client
+        global pending,client,storage_auth,bridge_auth
         if not self.valid():return self.reply(code=403)
         if self.path!='/callback' and self.headers.get('Origin')!=BASE:return self.reply(code=403)
         if self.path in ('/api/import-check','/api/review-check'):return self.import_query()
-        if self.path=='/api/disconnect':
-            global bridge_auth
-            bridge_auth=None
+        if self.path in ('/api/review-lab', '/api/review-blob'):
+            return self.shared_review()
+        if self.path in ('/api/disconnect', '/api/storage-disconnect'):
+            with lock:
+                storage_auth = None
+                if self.path == '/api/disconnect':
+                    bridge_auth = None
+                client = pending = None
             return self.reply('OK')
         length=int(self.headers.get('Content-Length','0'))
         if not 0<=length<32768:return self.reply(code=400)
@@ -141,24 +192,30 @@ class Handler(BaseHTTPRequestHandler):
                     return self.jump()
                 if status['busy']:return self.jump()
                 cfg=json.loads(SETTINGS.read_text())
-                if self.path in ('/sync','/analysis','/full-analysis','/connect'):
+                if self.path in ('/sync','/analysis','/full-analysis','/connect','/connect-storage'):
+                    storage = self.path == '/connect-storage'
+                    account = storage_account() if storage else None
+                    if storage and not account:
+                        return self.reply('非公開の専用ストレージの設定が必要です。', code=400)
+                    scopes = BLOB_SCOPE if storage else SCOPE
                     if not client:
                         client=msal.PublicClientApplication(cfg['client'],authority='https://login.microsoftonline.com/'+cfg['tenant'],
                             exclude_scopes=['offline_access'],timeout=15,enable_pii_log=False)
                     accounts=client.get_accounts()
-                    cached=client.acquire_token_silent(SCOPE,account=accounts[0]) if len(accounts)==1 else None
+                    cached=client.acquire_token_silent(scopes,account=accounts[0]) if not storage and len(accounts)==1 else None
                     if cached and cached.get('access_token'):
                         if self.path=='/connect':return self.bridge_reply(cfg,cached)
                         start(cfg,cached,self.path)
                         return self.jump()
-                    flow=client.initiate_auth_code_flow(SCOPE,redirect_uri=BASE+'/callback',response_mode='form_post',prompt='select_account')
-                    pending=(time.monotonic(),flow,self.path)
+                    flow=client.initiate_auth_code_flow(scopes,redirect_uri=BASE+'/callback',response_mode='form_post',prompt='select_account')
+                    pending=(time.monotonic(),flow,self.path,account)
                     return self.jump(flow['auth_uri'])
                 if self.path=='/callback':
                     if not pending or time.monotonic()-pending[0]>600 or args.get('state')!=pending[1]['state']:
                         return self.reply('認証期限切れです。ダッシュボードから再度お試しください。',code=400)
-                    flow,action=pending[1:];pending=None
-                    result=client.acquire_token_by_auth_code_flow(flow,args,scopes=SCOPE)
+                    flow,action,account=pending[1:];pending=None
+                    result=client.acquire_token_by_auth_code_flow(flow,args,scopes=BLOB_SCOPE if account else SCOPE)
+                    if account:return self.storage_reply(result, account)
                     if action=='/connect':return self.bridge_reply(cfg,result)
                     start(cfg,result,action)
                     return self.jump()

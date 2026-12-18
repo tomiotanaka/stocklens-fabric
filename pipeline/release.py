@@ -8,6 +8,9 @@ notices='\n\n'.join(name+'\n'+(root/'node_modules'/name/'LICENSE').read_text()
                     for name in ('react','react-dom','scheduler','lucide-react','fflate','papaparse'))
 ids=root/'artifacts/dashboard/ids.json'
 private=list(json.loads(ids.read_text()).values()) if ids.exists() else []
+storage=root/'artifacts/dashboard/review-storage.json'
+if storage.exists():
+    private.append(json.loads(storage.read_text())['account'])
 def check(name,raw):
     text=raw.decode()
     if any(s and s in text for s in private) or re.search(r'/[U]sers/|@gmail\.com|\.onmicrosoft\.com|\.blob\.core\.windows\.net/|-----BEGIN [A-Z ]*PRIVATE KEY-----|eyJ[A-Za-z0-9_-]{24,}\.eyJ',text):
@@ -26,7 +29,12 @@ files+=['docs/IMPORT.md','src/importer.jsx','src/importer.css','src/importFiles.
 files+=['operations.test.js','cloud.test.js','variants.test.js','analysis.test.js','data.test.js','fabric.test.js','insights.test.js','selection.test.js']
 files+=['src/reconcile.js','src/importFabric.jsx','pipeline/import_bridge.py','pipeline/model_kit.py','pipeline/test_import_bridge.py','fabric/StockLens-import.dax']
 files+=['src/'+s for s in 'reviewPanel.jsx review.css reviews.js reviewDemo.js controlStats.json reviewStats.json'.split()]
+files+=['pipeline/review_store.py','pipeline/test_review_store.py','src/shareReview.jsx']
 files+=['reviews.test.js','pipeline/review_audit.py','pipeline/review_score.mjs','pipeline/review_bridge.py','pipeline/test_review_bridge.py','docs/REVIEWS.md']
+files+=['src/shareExample.jsx','pipeline/workload.mjs','pipeline/verify_workload.py']
+files+=['experiments/inspection/'+s for s in 'protocol.md README.md SHA256SUMS index.html inventory.csv ledger.csv example.json reviews.json'.split()]
+assert not any(s in html for s in ('/connect-storage','/api/review-blob','/api/review-lab'))
+assert '福岡と大阪の同時更新を試す' in html
 tmp=out/'source.tmp'
 with zipfile.ZipFile(tmp,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
     for name in files+['docs/REPRODUCE.md']:

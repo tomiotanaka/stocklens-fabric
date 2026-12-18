@@ -5,6 +5,8 @@ import { server, label, catalog, units, latest, offices } from './data'
 import { rankAt } from './forecast'
 import stats from './reviewStats.json'
 import control from './controlStats.json'
+import { ShareReview } from './shareReview'
+import { ShareExample } from './shareExample'
 import './review.css'
 
 function Evidence() {
@@ -60,6 +62,9 @@ function Evidence() {
         100拠点 × 12か月 ×
         30品。追加対象は元の30品に含まれ、順序だけが変わり得ます。模擬判定は仕込んだ移動の確認のみ。的中数の改善は未確認です。
       </p>
+      <h4>朝の5品で変わる、見つけやすい差異</h4>
+      <p>別の合成実験600組で、継続確率を50%と仮定。判定を優先すると継続差異の発見は722件増え、その他は658件減りました。合計の増減は条件によって逆転します。</p>
+      <p><a href="https://stocklens-fabric-demo.rinenqa.workers.dev/inspection/" target="_blank" rel="noopener noreferrer">点検する品数と継続確率を変えて比較する ↗</a></p>
       {groups
         .filter((g) => g.delta < 0)
         .map((g) => (
@@ -246,6 +251,8 @@ export function ReviewPanel({ all, rows, marks, update, month, demo = false, fol
       </p>
       <Verdict key={d.key + ':' + marks.get(d.key)} d={d} mark={marks.get(d.key)} save={save} />
       <p role="status">{msg}</p>
+      {demo && !server && d.id === 'T72012' && <ShareExample />}
+      {demo && server && <ShareReview d={d} month={month} mark={marks.get(d.key)} save={save} />}
       {!!done.length && (
         <details open>
           <summary>全拠点の対応一覧（{done.length}件）</summary>
