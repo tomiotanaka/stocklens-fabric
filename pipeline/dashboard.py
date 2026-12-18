@@ -10,6 +10,8 @@ from review_store import Blob, LocalLab, ReviewError, record, SCOPE as BLOB_SCOP
 
 LAB_SETTINGS = STORE / 'review-storage.json'
 storage_auth = None
+delta_auth = None
+delta_lock = Lock()
 
 
 def storage_account():
@@ -94,6 +96,33 @@ class Handler(BaseHTTPRequestHandler):
                         time.monotonic() + max(0, int(result.get('expires_in', 300)) - 60))
         return self.reply('共有先に接続しました。元の画面で「共有結果を取得」を押してください。')
 
+    def delta_reply(self, result):
+        global delta_auth
+        if not result.get('access_token'):
+            return self.reply('OneLake に接続できません。', code=401)
+        delta_auth = (result['access_token'], time.monotonic()+max(0,int(result.get('expires_in',300))-60))
+        return self.reply('OneLake に接続しました。元の画面で「4表を更新」を押してください。')
+
+    def delta_read(self):
+        auth = delta_auth
+        if not auth or auth[1] <= time.monotonic():
+            return self.reply('OneLake に接続してください。',code=401)
+        if not delta_lock.acquire(False):
+            return self.reply('取得中です。',code=409)
+        try:
+            from delta_read import fetch, DeltaError
+            try:
+                result = fetch(auth[0])
+                if delta_auth is not auth:
+                    return self.reply('接続が解除されました。',code=401)
+                return self.reply(json.dumps(result,separators=(',',':')),'application/json')
+            except DeltaError as exc:
+                return self.reply(str(exc),code=422)
+        except Exception:
+            return self.reply('OneLake での取得または検算に失敗しました。',code=502)
+        finally:
+            delta_lock.release()
+
     def shared_review(self):
         if self.headers.get_content_type() != 'application/json':
             return self.reply(code=415)
@@ -168,9 +197,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(SNAP.read_bytes(),'application/json')
         return self.reply(code=404)
     def do_POST(self):
-        global pending,client,storage_auth,bridge_auth
+        global pending,client,storage_auth,bridge_auth,delta_auth
         if not self.valid():return self.reply(code=403)
         if self.path!='/callback' and self.headers.get('Origin')!=BASE:return self.reply(code=403)
+        if self.path=='/api/delta':return self.delta_read()
+        if self.path=='/api/delta-disconnect':
+            with lock:
+                delta_auth=None
+                if pending and pending[2]=='/connect-delta':pending=None
+                client=None
+            return self.reply('OK')
         if self.path in ('/api/import-check','/api/review-check'):return self.import_query()
         if self.path in ('/api/review-lab', '/api/review-blob'):
             return self.shared_review()
@@ -179,6 +215,7 @@ class Handler(BaseHTTPRequestHandler):
                 storage_auth = None
                 if self.path == '/api/disconnect':
                     bridge_auth = None
+                    delta_auth = None
                 client = pending = None
             return self.reply('OK')
         length=int(self.headers.get('Content-Length','0'))
@@ -192,17 +229,17 @@ class Handler(BaseHTTPRequestHandler):
                     return self.jump()
                 if status['busy']:return self.jump()
                 cfg=json.loads(SETTINGS.read_text())
-                if self.path in ('/sync','/analysis','/full-analysis','/connect','/connect-storage'):
+                if self.path in ('/sync','/analysis','/full-analysis','/connect','/connect-storage','/connect-delta'):
                     storage = self.path == '/connect-storage'
                     account = storage_account() if storage else None
                     if storage and not account:
                         return self.reply('非公開の専用ストレージの設定が必要です。', code=400)
-                    scopes = BLOB_SCOPE if storage else SCOPE
+                    scopes = BLOB_SCOPE if storage or self.path=='/connect-delta' else SCOPE
                     if not client:
                         client=msal.PublicClientApplication(cfg['client'],authority='https://login.microsoftonline.com/'+cfg['tenant'],
                             exclude_scopes=['offline_access'],timeout=15,enable_pii_log=False)
                     accounts=client.get_accounts()
-                    cached=client.acquire_token_silent(scopes,account=accounts[0]) if not storage and len(accounts)==1 else None
+                    cached=client.acquire_token_silent(scopes,account=accounts[0]) if not storage and self.path!="/connect-delta" and len(accounts)==1 else None
                     if cached and cached.get('access_token'):
                         if self.path=='/connect':return self.bridge_reply(cfg,cached)
                         start(cfg,cached,self.path)
@@ -214,7 +251,8 @@ class Handler(BaseHTTPRequestHandler):
                     if not pending or time.monotonic()-pending[0]>600 or args.get('state')!=pending[1]['state']:
                         return self.reply('認証期限切れです。ダッシュボードから再度お試しください。',code=400)
                     flow,action,account=pending[1:];pending=None
-                    result=client.acquire_token_by_auth_code_flow(flow,args,scopes=BLOB_SCOPE if account else SCOPE)
+                    result=client.acquire_token_by_auth_code_flow(flow,args,scopes=BLOB_SCOPE if account or action=='/connect-delta' else SCOPE)
+                    if action=='/connect-delta':return self.delta_reply(result)
                     if account:return self.storage_reply(result, account)
                     if action=='/connect':return self.bridge_reply(cfg,result)
                     start(cfg,result,action)

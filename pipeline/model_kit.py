@@ -13,7 +13,7 @@ STAGES = ('generate', 'documents', 'prepare_detail', 'ledger_import')
 OUTPUTS = ('stocklens_detail.parquet', 'stocklens_ledger.pq')
 
 
-def build(dest):
+def build(dest, lab=False):
     if dest.exists():
         raise SystemExit('出力先が存在します。別のフォルダを --out で指定してください。')
     if not __debug__:
@@ -26,12 +26,23 @@ def build(dest):
         scripts.mkdir()
         for file in [*ROOT.joinpath('pipeline').glob('*.py'), ROOT/'pipeline/seed.json']:
             shutil.copyfile(file, scripts/file.name)
-        for name in STAGES:
+        for name in (STAGES[:-1]+('prepare_ledger',) if lab else STAGES):
             subprocess.run([sys.executable, '-E', str(scripts/(name+'.py'))], cwd=work, check=True)
         source = work/'artifacts/fabric-input'
         files = [source/name for name in OUTPUTS] + [
             ROOT/'fabric/StockLens-detail.dax', ROOT/'fabric/StockLens-transfer.dax']
+        if lab:
+            protocol = ROOT/'experiments/inspection/protocol.md'
+            shutil.copyfile(protocol, work/'protocol.md')
+            subprocess.run(['node', 'pipeline/workload.mjs', str(work)], cwd=ROOT, check=True)
+            subprocess.run([sys.executable,'-E','pipeline/verify_workload.py',str(work)], cwd=ROOT, check=True)
+            files = [source/OUTPUTS[0], source/'stocklens_ledger.parquet',
+                     work/'cases.jsonl', ROOT/'fabric/StockLens-Lab.ipynb']
         digest = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
+        if lab:
+            reference = (ROOT/'experiments/inspection/SHA256SUMS').read_text().splitlines()
+            if digest['cases.jsonl'] != next(row.split()[0] for row in reference if row.endswith(' cases.jsonl')):
+                raise ValueError('Unexpected synthetic cases')
         dest.mkdir(parents=True, exist_ok=False)
         for file in files:
             shutil.copyfile(file, dest/file.name)
@@ -43,5 +54,7 @@ def build(dest):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--out', type=Path, default=ROOT/'artifacts/model-kit')
-    build(parser.parse_args().out)
+    parser.add_argument('--out', type=Path)
+    parser.add_argument('--lab', action='store_true', help='Prepare the Fabric Spark notebook and three synthetic inputs')
+    args = parser.parse_args()
+    build(args.out or ROOT/'artifacts'/('lab-kit' if args.lab else 'model-kit'), args.lab)

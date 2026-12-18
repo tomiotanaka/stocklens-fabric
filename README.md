@@ -1,6 +1,8 @@
 # StockLens | 棚卸し差異を伝票まで追う
 
-**[登録不要のデモを開く](https://stocklens-fabric-demo.rinenqa.workers.dev/)** · [ソースZIP](https://stocklens-fabric-demo.rinenqa.workers.dev/StockLens-source.zip) · [Fabricでの検証手順](docs/DETAIL.md)
+**[登録不要のデモを開く](https://stocklens-fabric-demo.rinenqa.workers.dev/)** · [ソースZIP](https://stocklens-fabric-demo.rinenqa.workers.dev/StockLens-source.zip) · [Power BIでの検証手順](docs/DETAIL.md) · [Fabric Sparkで300万行を再現](docs/FABRIC_LAB.md)
+
+**30秒で試す**　公開デモの「Delta照合」で各拠点5品のまま、継続確率を50%から25%へ。判定を優先すると、履歴順との発見数の差が64件増から201件減に逆転します。公開版は架空データの検算済み記録です。[接続版の手順](docs/FABRIC_LAB.md)では、OneLakeの4表から同じ値を直接取得できます。
 
 福岡で11個不足し、大阪で11個余った片栗粉。移動伝票は計上済みでしょうか。デモで「Fabric分析」から福岡を選び、「一致した伝票と改善案」で **T72012** を開くと、出庫・入庫それぞれの棚卸数量と帳簿との差を比較できます。
 

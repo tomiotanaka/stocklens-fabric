@@ -1,5 +1,7 @@
 # StockLens 300万明細のクラウド検証
 
+> 追記（2026年12月18日）　Fabric 評価版が有効になり、別の検証環境で[Lakehouse と Spark による計算と再読込](FABRIC_LAB.md)を実施しました。以下は当初の Power BI モデルの記録です。
+
 2026年12月16日、Fabric の StockLens ワークスペースに「StockLens 300万明細（架空データ）」を作成した。従来の6,000行のモデルも残している。今回の集計は Fabric ポータル上の Power BI インポートモデルで実行した。StockLens 画面からの手動更新と再分析も実行した。Lakehouse、クラウドのSpark、定期同期は検証対象外。営業所の相殺と連続差異、的中数、翌月候補の実行例は [分析用DAX](../fabric/StockLens-analytics.dax) に収録した。
 
 ## 2026年12月17日の伝票追加

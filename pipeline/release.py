@@ -29,6 +29,9 @@ files+=['docs/IMPORT.md','src/importer.jsx','src/importer.css','src/importFiles.
 files+=['operations.test.js','cloud.test.js','variants.test.js','analysis.test.js','data.test.js','fabric.test.js','insights.test.js','selection.test.js']
 files+=['src/reconcile.js','src/importFabric.jsx','pipeline/import_bridge.py','pipeline/model_kit.py','pipeline/test_import_bridge.py','fabric/StockLens-import.dax']
 files+=['src/'+s for s in 'reviewPanel.jsx review.css reviews.js reviewDemo.js controlStats.json reviewStats.json'.split()]
+files+=['pipeline/delta_read.py','pipeline/test_delta_read.py','src/delta.jsx','src/delta.css','src/deltaRecord.json']
+assert not any(s in html for s in ('/api/delta','/connect-delta','onelake.dfs.fabric.microsoft.com'))
+files+=['pipeline/build_lab.py','pipeline/fabric_lab.py','fabric/StockLens-Lab.ipynb','docs/FABRIC_LAB.md']
 files+=['pipeline/review_store.py','pipeline/test_review_store.py','src/shareReview.jsx']
 files+=['reviews.test.js','pipeline/review_audit.py','pipeline/review_score.mjs','pipeline/review_bridge.py','pipeline/test_review_bridge.py','docs/REVIEWS.md']
 files+=['src/shareExample.jsx','pipeline/workload.mjs','pipeline/verify_workload.py']
