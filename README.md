@@ -2,6 +2,8 @@
 
 **[StockLens を開く](https://stocklens-fabric-demo.rinenqa.workers.dev/)**　初回は「自社データを取り込む」で棚卸しを選び、列と数量の向きを確認します。翌月からは同じブラウザで「翌月・伝票を追加」。表示月や営業所を切り替えて比較し、「月別履歴」でCSVを保存できます。[毎月の使い方と保存範囲](docs/IMPORT.md)
 
+**[出庫だけ・両側の合計・各1枚を比較する](https://stocklens-fabric-demo.rinenqa.workers.dev/#proof)**　正解を決めた架空の1,000組で、両側の合計を見ると誤検出は80件から8件、見逃しは19件から48件に。例を開くと数量の内訳が分かります。300万明細の集計とは独立した検証です。[Power BIでの追試](docs/REVIEWS.md) · [手元の測定と月別の内訳](docs/MONTHLY.md)
+
 **[棚卸しの伝票から翌月の点検順を試す](https://stocklens-fabric-demo.rinenqa.workers.dev/#monthly)**　2拠点から3拠点に増える見本で判定と順位の関係を試せます。[自社帳票の取り込みとFabricでの検算](docs/FLEX.md)
 
 [Fabric の設定を1画面で確認](https://stocklens-fabric-demo.rinenqa.workers.dev/#rebuild) · [空のワークスペースで300万明細から翌月の点検順までを再現する手順](docs/REBUILD.md)

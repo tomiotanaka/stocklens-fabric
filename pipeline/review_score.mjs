@@ -5,7 +5,7 @@ import { documents } from '../src/documents.js'
 import { rankAt, outlook } from '../src/forecast.js'
 import { cohorts } from '../src/diagnosis.js'
 import { queue, confidence } from '../src/reviews.js'
-import { reconcile } from '../src/reconcile.js'
+import {fixtures, inspect, confusion} from '../src/proof.js'
 await ready
 // Independent labeled transfer fixtures. All labels describe the cause of the discrepancy,
 // not just the existence of a delayed entry. Neither classifier receives the labels.
@@ -19,63 +19,9 @@ const cases = [
   ['入庫側が欠損', true, -11, null, [11]],
   ['逆符号', false, 11, -11, [11]],
 ]
-function inspect([name, truth, left, right, docs]) {
-  const inventory = [left, right].flatMap((qty, i) =>
-    qty == null ? [] : [{ site: String(i), month: '08', sku: 'A', qty }],
-  )
-  const ledger = docs.map((done, i) => ({
-    site: '0',
-    dest: '1',
-    month: '08',
-    id: String(i),
-    sku: 'A',
-    done,
-    posted: 0,
-    kind: '移動',
-    unit: '個',
-  }))
-  const row = reconcile({ inventory, ledger }, '08')[0]
-  return {
-    name,
-    truth,
-    source: +row[5] === left,
-    both: row[0].includes('一致'),
-    single: confidence(row) === '両端・単独',
-  }
-}
 const checks = cases.map(inspect)
-const confusion = (examples) =>
-  ['source', 'both', 'single'].map((key) =>
-    Object.fromEntries(
-      ['tp', 'fp', 'fn', 'tn'].map((cell, i) => [
-        cell,
-        examples.filter((c) => c[key] === Boolean(i < 2) && c.truth === (i % 2 === 0)).length,
-      ]),
-    ),
-  )
 const matrix = confusion(checks)
-// Separate month with a fixed generator. Freeze the three rules before generating labels.
-// 1 in 5 unposted records reflect a real transfer. Remaining records are canceled.
-let seed = 20261218
-const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-const qty = () => 1 + Math.floor(rand() * 12)
-const holdout = confusion(
-  Array.from({ length: 1000 }, (_, j) => {
-    const truth = rand() < 0.2,
-      amount = qty(),
-      split = amount > 1 && rand() < 0.15
-    const source = truth ? -amount : -qty(),
-      dest = truth ? amount : qty()
-    const noise = () => (rand() < 0.1 ? (rand() < 0.5 ? -1 : 1) : 0)
-    return inspect([
-      j,
-      truth,
-      source + noise(),
-      rand() < 0.05 ? null : dest + noise(),
-      split ? [1, amount - 1] : [amount],
-    ])
-  }),
-)
+const holdout = confusion(fixtures().map(inspect))
 const scores = { amount: 0, long: 0, signal: 0, review: 0 },
   swaps = { signal: 0, review: 0 }
 for (let m = 47; m < 59; m++) {

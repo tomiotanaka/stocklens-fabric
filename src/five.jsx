@@ -1,5 +1,5 @@
 import React,{useMemo,useState} from 'react'
-import {allocate,monthlyFacts,backtest,signatures} from './five.js'
+import {allocate,monthlyFacts,backtest,overlap,signatures} from './five.js'
 import {label,catalog,operations,server} from './data'
 import docs from './documents.json'
 import './five.css'
@@ -35,9 +35,9 @@ function save(results){
 export function FiveReplay(){
  const [q,set]=useState(1),[month,select]=useState(47)
  const [busy,wait]=useState(false),[message,tell]=useState('')
- const results=useMemo(()=>{
-  try{return backtest(monthlyFacts(docs,operations.ledger))}
-  catch{return null}
+ const [months,results]=useMemo(()=>{
+  try{const facts=monthlyFacts(docs,operations.ledger);return [facts,backtest(facts)]}
+  catch{return []}
  },[])
  if(!results)return <p role="alert">検算済みの伝票が必要です。Fabricの再分析を実行してください。</p>
  async function check(){
@@ -56,6 +56,9 @@ export function FiveReplay(){
  const losses=loss.length
  const shift=(a,b)=>a===b?'同じ':Math.abs(a-b)+'枚'+(a>b?'増':'減')
  const original=base.rows[month-3]
+ const diff=overlap(base,picked,months)
+ const changed=diff.changes.find((d,i)=>d.added.length&&base.rows[i].hits===picked.rows[i].hits)
+ const swap=diff.changes[month-3]
  return <section className="fiveBox">
  <div className="cyRow"><h2>毎月5品を選び直すと、何枚拾える？</h2><span className="cyTag">45か月 × 6配分</span></div>
  <p><b>{q?<>枚数順との差　数量一致は{shift(picked.hits,base.hits)}、点検枚数は{shift(picked.checked,base.checked)}</>:<>基準　3か月の未計上が多い順に5品を選びます。</>}</b></p>
@@ -64,15 +67,17 @@ export function FiveReplay(){
  <div aria-live="polite">
  <div className="fiveStats">{[['一致した伝票',picked.hits],['枠外の一致',picked.miss],['調べる伝票',picked.checked]].map(([title,x])=><div key={title}>{title}<strong>{x.toLocaleString()}枚</strong></div>)}</div>
  <p>枚数順だけのときと比べて、拾えた枚数が増えた月は <b>{wins}回</b>、減った月は <b>{losses}回</b>、同じ月は {45-wins-losses}回です。</p>
+ {q>0&&<p>月と商品で比べると、両方式で共通 {diff.common}枚分 ／ 枚数順だけ {diff.baseOnly}枚分 ／ 今の配分だけ {diff.pickedOnly}枚分。枚数が同じでも対象が入れ替わる場合があります。</p>}
  </div>
  <div className="fiveGrid"><div>確保上限</div><div>一致</div><div>枠外</div><div>点検</div></div>
  {results.map(v=><button className="fiveGrid" key={v.reserve} aria-pressed={v.reserve===q} onClick={()=>set(v.reserve)}><b>{v.reserve}品</b><span>{v.hits}枚</span><span>{v.miss}枚</span><span>{v.checked.toLocaleString()}枚</span></button>)}
  <p>架空の48か月のうち最初の3か月は準備期間です。未解決の履歴がないため、前月一致を再確認の目安にしました。実際の未解決件数や損失額は示していません。</p>
  <details><summary>月を選んで、5品の内訳を確かめる</summary>
- <div className="cyButtons">{[gain,loss].map((list,i)=>list.length>0&&<button key={i} onClick={()=>select(list[0].m)}>{i?'減った月の例':'増えた月の例'} · {label(list[0].m)}</button>)}</div>
+ <div className="cyButtons">{[gain,loss].map((list,i)=>list.length>0&&<button key={i} onClick={()=>select(list[0].m)}>{i?'減った月の例':'増えた月の例'} · {label(list[0].m)}</button>)}{changed&&<button onClick={()=>select(changed.m)}>同数で入れ替わった月 · {label(changed.m)}</button>}</div>
  <label>比較する月<select value={month} onChange={e=>select(+e.target.value)}>{picked.rows.map(r=><option value={r.m} key={r.m}>{label(r.m)}</option>)}</select></label>
  <p>{label(month-3)}〜{label(month-1)}の伝票だけで選択。優先枠は上から{row.held}品。対象月の一致は{row.hits}枚、枠外は{row.miss}枚。</p>
  <p>枚数順だけなら一致 {original.hits}枚 ／ 点検 {original.checked}枚。今の配分なら一致 {row.hits}枚 ／ 点検 {row.checked}枚。</p>
+ {(!!swap.added.length||!!swap.removed.length)&&<p>一致した商品の変化　外れた商品は{swap.removed.map(k=>catalog[k].name).join('、')||'なし'}、新たに拾えた商品は{swap.added.map(k=>catalog[k].name).join('、')||'なし'}。</p>}
  <ol>{row.ids.map((k,i)=><li key={k}>{catalog[k].name}（{catalog[k].code}） · {i<row.held?'優先枠':'枚数順'}{!original.ids.includes(k)?' · 追加':''}</li>)}</ol>
  <p>枠から外れた商品　{original.ids.filter(k=>!row.ids.includes(k)).map(k=>catalog[k].name).join('、')||'なし'}</p>
  <p>候補が少ない場合は残りを枚数順で補充。同数は商品IDの小さい順です。枚数順で前月一致品が追加されることもあります。数量が一致しても原因の確定には原票が必要です。</p>

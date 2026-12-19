@@ -1,6 +1,7 @@
 import React,{useState} from 'react'
 import {ArrowRight} from 'lucide-react'
 import './flex.css'
+import {Flow} from './proof.jsx'
 
 const paths=[
  ['月次の帳票','棚卸しと伝票','Flex で両端照合','翌月の点検順','データ取込で拠点と商品の表記をそろえます。接続版は入力ごとの Delta 表を読み、端末で全行を検算します。'],
@@ -14,6 +15,7 @@ export function FabricRoute(){
  return <details className="flMap"><summary>Fabric で何を処理する？　4つの流れを見る</summary>
   <div className="flActions">{paths.map(([name],i)=><button type="button" key={name} aria-pressed={i===active} onClick={()=>choose(i)}>{name}</button>)}</div>
   <div className="flPath"><b>{start}</b><ArrowRight size={17}/><b>{work}</b><ArrowRight size={17}/><b>{out}</b></div>
+  {active===0&&<Flow/>}
   <p aria-live="polite">{note}</p>
   <p>公開版は端末計算と保存記録を使います。接続版でも帳票の出力・配置と原票の判定は人が行います。</p>
  </details>

@@ -1,0 +1,14 @@
+EVALUATE
+VAR CasesTable = DATATABLE(
+ "seqNo", INTEGER, "causeFlag", INTEGER, "sentDiff", INTEGER,
+ "receivedDiff", INTEGER, "unitsA", INTEGER, "unitsB", INTEGER,
+ { /*CASES*/ }
+)
+RETURN
+ SELECTCOLUMNS(CasesTable,
+ "idx", [seqNo], "truth", [causeFlag],
+ "srcOK", INT([sentDiff] == -([unitsA]+[unitsB])),
+ "pairOK", INT([sentDiff] == -([unitsA]+[unitsB]) && [receivedDiff] == [unitsA]+[unitsB]),
+ "soloOK", INT([unitsB] == 0 && [sentDiff] == -[unitsA] && [receivedDiff] == [unitsA])
+ )
+ORDER BY [idx]

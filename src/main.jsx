@@ -1,4 +1,5 @@
 import {Workspace} from './workspace'
+import {Proof} from './proof.jsx'
 import {Study} from './study'
 import {Cycle} from './cycle'
 import {Delta} from './delta'
@@ -93,4 +94,4 @@ function App(){
 const container=document.getElementById('root')
 window.addEventListener('hashchange',()=>location.reload())
 const demo=['#demo','#morning','#priority','#rebuild'].includes(location.hash)
-ready.then(()=>createRoot(container).render(location.hash==='#study'?<div className="cy slSolo"><Study/></div>:demo?<App/>:<Workspace Importer={Importer}/>)).catch(()=>{container.textContent='集計データを読み込めませんでした。最新版のChromeまたはSafariで開いてください。'})
+ready.then(()=>createRoot(container).render(location.hash==='#proof'?<Proof/>:location.hash==='#study'?<div className="cy slSolo"><Study/></div>:demo?<App/>:<Workspace Importer={Importer}/>)).catch(()=>{container.textContent='集計データを読み込めませんでした。最新版のChromeまたはSafariで開いてください。'})

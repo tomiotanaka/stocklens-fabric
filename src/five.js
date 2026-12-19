@@ -49,3 +49,17 @@ export function backtest(months){
 export function signatures(results){
  return results.flatMap(x=>x.rows.map(r=>[r.reserve,r.m,...[...r.ids].sort((a,b)=>a-b),r.hits,r.checked,r.held]))
 }
+
+// Every qualifying voucher for a selected SKU in a given month is inspected.
+export function overlap(base,picked,months){
+ const changes=picked.rows.map((r,i)=>{
+  const a=base.rows[i]
+  if(a.m!==r.m)throw Error('対象月が異なります。')
+  const exclusive=(x,y)=>x.ids.filter(k=>!y.ids.includes(k)&&months[r.m].get(k)?.hits>0)
+  const added=exclusive(r,a),removed=exclusive(a,r)
+  const shared=r.ids.reduce((s,k)=>s+(a.ids.includes(k)?months[r.m].get(k)?.hits||0:0),0)
+  return {m:r.m,added,removed,shared}
+ })
+ const common=changes.reduce((s,r)=>s+r.shared,0)
+ return {common,baseOnly:base.hits-common,pickedOnly:picked.hits-common,changes}
+}
