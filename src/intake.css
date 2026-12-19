@@ -1,0 +1,61 @@
+.ig{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;min-width:0}
+.igRoles,.igAccess{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.igRoles button,.igAccess button{border:1px solid #d2ddec;border-radius:12px;display:grid;grid-template-columns:auto 1fr auto;gap:6px 9px;text-align:left;align-items:center;padding:15px}
+.igRoles button[aria-pressed=true]{background:#edf4ff;color:#1747be;border-color:#2159df;box-shadow:inset 0 0 0 1px #2159df}
+.igRoles span{grid-column:2/4;font-size:13px;color:#425778}
+.igRoles small,.igTable small{display:table;color:#475877;background:#eef1f6;font-size:12px;padding:1px 6px;border-radius:5px;font-weight:640}
+.igRoles button:first-child small,.igTable small[data-note="必須"]{background:#fce7e5;color:#993a2c}
+.igHead,.igTools,.igMethods,.igChecks>div{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+.igHead{justify-content:space-between}
+.igTools span,.igHead span{font-size:13px;color:#506581}
+.igMethods button{font-size:13px;color:#415a78;background:#f2f5fa;border-radius:8px;padding:7px 12px;font-weight:640}
+.igMethods button[aria-pressed=true]{background:#173c70;color:white}
+.igMethods button:disabled{cursor:default}
+.igTable{overflow:auto;border:1px solid #d8e2ef;border-radius:10px}
+.igTable table{width:100%;border-collapse:collapse;font-size:14px}
+.igTable th,.igTable td{text-align:left;white-space:nowrap;background:white;color:#183551;padding:9px 12px;border-bottom:1px solid #e6ecf4}
+.igTable th{background:#f4f7fc;font-size:14px}
+.igTable small{margin-top:4px}
+.igTable tr:last-child td{border-bottom:0}
+.ig textarea{width:100%;font-size:14px;line-height:1.65;padding:12px}
+.ig textarea:focus{outline:2px solid #2756df;outline-offset:2px}
+.igChecks{display:grid;gap:10px;background:#f4f8fc;padding:14px;border-radius:10px}
+.igOk,.igMissing,.igAccess span{display:inline-flex;align-items:center;color:#09604b;font-weight:620;font-size:13px;gap:5px}
+.ig .igWarn,.igMissing,.igAccess .igUnavailable span{color:#914409}
+.ig .igWarn,.ig .igInfo{white-space:pre-line;padding:9px 12px;background:#fff1dc;border-radius:8px}
+.ig .igInfo{background:#edf4ff;color:#1f488c}
+.igAccess button{grid-template-columns:1fr auto;gap:10px}
+.igAccess button:hover{border-color:#2957d4;background:#f4f8ff}
+.igAccess small{font-size:13px;color:#485d7a}
+.igAccess button>svg{justify-self:end}
+.ig .imDrop{padding:12px}
+@media(max-width:760px){
+ .igRoles,.igAccess{grid-template-columns:minmax(0,1fr);gap:6px}
+ .igRoles button,.igAccess button{padding:10px;gap:4px 8px}
+ .igRoles button{grid-template-columns:auto 1fr auto}
+ .igRoles span{grid-column:2/4;font-size:12px}
+ .igMethods{gap:4px}
+ .igMethods button{font-size:12px;padding:7px 6px}
+ .igTable table,.igTable tbody,.igTable thead{display:block;width:100%}
+ .igTable table{display:grid;grid-template-columns:1.35fr 2fr;min-width:0}
+ .igTable tbody{display:grid;grid-template-columns:1fr 1fr}
+ .igTable tr{display:flex;flex-direction:column}
+ .igTable th,.igTable td{display:flex;align-items:center;gap:4px;height:48px;font-size:13px;white-space:normal;padding:3px 6px;border-bottom:1px solid #dae3ef}
+ .igTable tr:last-child td{border-bottom:1px solid #dae3ef}
+ .igTable th{flex-direction:column;align-items:flex-start;justify-content:center;line-height:1.15}
+ .igTable small{font-size:11px;margin-top:0}
+ .igTools .secondary{width:100%}
+}
+.igIntro{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.igIntro p{width:100%}
+.igAccess button:disabled{opacity:1;color:#475b74;cursor:default}
+.igAccess button:disabled>svg{visibility:hidden}
+.igChecks>div:empty{display:none}
+.wbStart{padding-top:24px}
+@media(max-width:760px){
+ .igIntro .imCheck{display:grid;grid-template-columns:auto 1fr;font-size:13px}
+ .igIntro h2{font-size:18px}
+ .wbStart{padding-top:10px}
+}
+.igFast{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.igFast .imCheck{display:grid;grid-template-columns:auto 1fr}

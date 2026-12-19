@@ -1,3 +1,5 @@
+import { Intake, Availability } from './intake.jsx'
+import { exampleSheet, settings } from './intake.js'
 import {overview} from './workbook'
 import {Frame,Overview,Welcome,alias} from './workspace'
 import {reconcile as reviewLedger} from './reconcile'
@@ -23,7 +25,6 @@ import {
   evaluate,
   tableRows,
   savedConfig,
-  profileKey,
 } from './importModel'
 import {Flex} from './flex'
 import {walk,sampleData} from './flexLogic'
@@ -113,7 +114,13 @@ function Mapping({ keep, book, data, cancel, commit, profiles, store }) {
   const [sheet, setSheet] = useState(0)
   const content = useMemo(() => {
     try {
-      return { rows: book.sheet(sheet) }
+      const rows=book.sheet(sheet)
+      if(book.excel){
+        try{
+          if(exampleSheet(book.names[sheet],rows))return {rows,training:true}
+        }catch(e){return {error:e.message}}
+      }
+      return {rows}
     } catch {
       return { error: 'シートを読めません。表の範囲を絞り、CSVで保存してください。' }
     }
@@ -140,7 +147,10 @@ function Mapping({ keep, book, data, cancel, commit, profiles, store }) {
       {content.error ? (
         <p role="alert">{content.error}</p>
       ) : (
-        <Header key={sheet} rows={content.rows} {...{ keep, book, data, commit, profiles, store }} />
+        <>
+          {content.training&&<p className="igInfo">見本のままなので、練習用として開きます。自社履歴には保存しません。</p>}
+          <Header key={sheet} rows={content.rows} book={content.training?{...book,encoding:'合成データ'}:book} {...{ keep, data, commit, profiles, store }} />
+        </>
       )}
     </section>
   )
@@ -193,9 +203,8 @@ function Quality({ batch, method }) {
   )
 }
 function Config({ keep, rows, idx, headers, book, data, commit, profiles, store }) {
-  const matching = profiles.filter((p) => p.signature === profileKey(headers))
-  const initial = matching.length === 1 ? matching[0] : null
-  const [cfg, set] = useState(() => ({ ...detect(headers), ...initial }))
+  const {matching,initial,cfg:defaults}=settings(headers,book.encoding==='合成データ'?[]:profiles,book.hint,book.hintMethod)
+  const [cfg, set] = useState(() => defaults)
   const [profile, choose] = useState(initial?.name || '')
   const [remember, save] = useState(false),
     [name, setName] = useState('')
@@ -455,7 +464,7 @@ function Config({ keep, rows, idx, headers, book, data, commit, profiles, store 
               disabled={(needSign && !verified) || (mixed.length > 0 && !acceptedPrice)}
               onClick={accept}
             >
-              {exists && !append ? '置き換えて分析' : '取り込んで分析'} <ArrowRight size={16} />
+              {exists && !append ? '置き換えて分析' : batch.role==='inventory'?'分析を開始する':'取り込んで分析'} <ArrowRight size={16} />
             </button>
           </div>
         </>
@@ -605,6 +614,7 @@ function Results({ data, guided, marks, update, company, page, go, keep }) {
         </div>
       </div>
       {page==='fabric'&&<p>保存した明細から照合データを作ります。基幹システムやFabricへの自動書き込みはありません。</p>}
+      {(page==='home'||!page)&&<Availability {...{data,month,site,r,summary,view}} example={!page}/>}
       {(!page||page==='fabric')&&<FabricCheck key={month} data={data} month={month} />}
       {page==='fabric'&&<p>上の照合は表示月の全営業所です。下の月次表には保存した全期間の棚卸し・伝票・判定を使います。</p>}
       {page!=='follow'&&r.corrected > 0 && (
@@ -764,9 +774,7 @@ export function Importer({seed,save,names,status,openCompany}) {
     rename('')
     warn('')
     tell('')
-    paste('')
     confirm(false)
-    expand(false)
   }
   function tutorial(scenario) {
     createCompany(false)
@@ -793,8 +801,6 @@ export function Importer({seed,save,names,status,openCompany}) {
     [error, warn] = useState(''),
     [message, tell] = useState(''),
     [clear, confirm] = useState(false)
-  const [text, paste] = useState(''),
-    [expanded, expand] = useState(false)
   const file = useRef()
   const [version, rev] = useState(0)
   const filled = Object.keys(kinds).some((k) => data[k].size)
@@ -818,8 +824,7 @@ export function Importer({seed,save,names,status,openCompany}) {
     confirm(false)
     try {
       setBook({ ...(await parse()), title })
-      paste('')
-      expand(false)
+      window.scrollTo(0,0)
     } catch (e) {
       warn(e.message)
     } finally {
@@ -854,22 +859,21 @@ export function Importer({seed,save,names,status,openCompany}) {
   if(!started)return <Welcome start={()=>start(true)}/>
   const form=(
     <div className="imRoot imStack">
-      <div className="imSafe">
+      {filled&&<div className="imSafe">
         <ShieldCheck size={20} />
         {data.source === 'example'
-          ? '見本を分析中。ファイルを使う前にデータをクリアしてください。'
+          ? '見本を分析中。自社の履歴には保存しません。「自社データに戻る」からご自身の帳票を開けます。'
           : <span>{server?'Fabricへの送信は手動です。':'集計は端末内で行います。'}{keep?'同じブラウザに自動保存。共用端末では保存をオフにしてください。':'この画面のみ。再読み込みで明細と判定は消えます。'}</span>}
-      </div>
-      {!filled&&!book&&<section className="panel imStack">
-        <h2>1. 帳票を準備する</h2>
-        <p>まず月・営業所・商品コード・差異数量が入った棚卸し表を選びます。商品マスターを使う場合は先に取り込み、伝票は後から追加できます。</p>
+      </div>}
+      {!filled&&!book&&<section className="panel igIntro">
+        <h2>自社データの取り込み</h2>
         <label className="imCheck"><input type="checkbox" checked={keep} disabled={seed.disabled} onChange={e=>persist(e.target.checked)}/>このブラウザに毎月の明細と判定を自動保存する</label>
-        <p>保存先はこの端末のブラウザです。同じ利用者プロファイルの人は閲覧できます。元の帳票は別途保管してください。サイトデータの削除で履歴は消えます。</p>
+        <p>自動送信はありません。同じブラウザの利用者は履歴を読めるため、共用PCでは保存をオフにしてください。</p>
         {names.length>0&&<div className="imActions">保存した履歴を開く {names.map(n=><button key={n} className="secondary" onClick={()=>openCompany(n)}>{alias(n)}</button>)}</div>}
       </section>}
       {!local && !!data.inventory.size && !!data.ledger.size && !book && <Flex key={version} {...{data,marks,company,update}}/>}
       {!filled && !book && (
-        <section className="panel imStack">
+        <section className="imStack">
           <details className="wbSamples"><summary>見本で試す・6業種のCSVを入手する</summary>
           <div className="imLine">
             <div>
@@ -929,9 +933,7 @@ export function Importer({seed,save,names,status,openCompany}) {
               </>
             )}
           </div>
-          <p>
-            会社ごとに履歴と列設定を分けます。仮名で登録してください。同じ見出しでも会社ごとに計算方法を変えられます。
-          </p>
+          {adding&&<p>会社ごとに履歴と列設定を分けます。仮名で登録してください。</p>}
         </section>
       )}
       {(book || filled) && (
@@ -943,6 +945,7 @@ export function Importer({seed,save,names,status,openCompany}) {
         <Mapping {...{ book, data, commit, profiles, store, keep }} cancel={() => setBook(null)} />
       ) : (
         <>
+          {filled&&!data.inventory.size&&<p className="imNotice">棚卸し差異を追加すると分析が始まります。月・営業所・商品コードと数量をご用意ください。</p>}
           {local&&filled&&<p className="imNotice">前月までの履歴を残すには「追加する」を選びます。同じ月・同じ営業所・同じ商品の棚卸し行が重複すると取り込みを止めます。</p>}
           {filled && (
             <div className="imLine">
@@ -967,7 +970,6 @@ export function Importer({seed,save,names,status,openCompany}) {
                       confirm(false)
                       tell('取り込んだデータを消去しました。')
                       warn('')
-                      paste('')
                     }}
                   >
                     全データを消去
@@ -983,6 +985,7 @@ export function Importer({seed,save,names,status,openCompany}) {
             </div>
           )}
           <section className="panel imStack">
+            {data.source!=='example'&&<Intake key={company+version} {...{data,profiles,open,busy,adding,commit}}>
             <div
               className="imDrop"
               onDrop={(e) => {
@@ -994,7 +997,7 @@ export function Importer({seed,save,names,status,openCompany}) {
             >
               <FileSpreadsheet size={34} />
               <div>
-                <h2>{filled ? '帳票を追加・差し替え' : '2. ファイルを選ぶか、表を貼り付ける'}</h2>
+                <h3>ファイルから取り込む</h3>
                 <p>.xlsx / CSV / TSV　1回5 MB・5万行まで。ここに1ファイルをドロップできます。</p>
               </div>
               <input
@@ -1013,47 +1016,12 @@ export function Importer({seed,save,names,status,openCompany}) {
                 {busy ? '読み込み中' : 'ファイルを選択'}
               </button>
             </div>
-            <div className="imActions">
-              <button className="link" onClick={() => expand(!expanded)}>
-                {expanded ? '閉じる' : '表を貼り付ける'}
-              </button>
-              {data.source !== 'local' && (
-                <>
-                  <span>見本で試す</span>
-                  {Object.entries(exampleLabels).map(([k, l]) => (
-                    <button
-                      className="imChip"
-                      disabled={busy}
-                      key={k}
-                      onClick={() => open('見本・' + l, () => textBook(examples[k], '合成データ'))}
-                    >
-                      {l}
-                    </button>
-                  ))}
-                </>
-              )}
-            </div>
-            {expanded && (
-              <>
-                <textarea
-                  aria-label="表を貼り付け"
-                  rows={5}
-                  maxLength={500000}
-                  placeholder="Excelで見出しからコピーした範囲、またはCSVを貼り付け"
-                  value={text}
-                  onChange={(e) => paste(e.target.value)}
-                />
-                <div>
-                  <button
-                    className="secondary"
-                    disabled={!text || busy}
-                    onClick={() => open('貼り付け', () => textBook(text))}
-                  >
-                    列を確認
-                  </button>
-                </div>
-              </>
-            )}
+            </Intake>}
+            {data.source!=='local'&&<details>
+              <summary>別の練習用データを選ぶ</summary><div className="imActions">
+              {Object.entries(exampleLabels).map(([k,l])=><button className="imChip" key={k} disabled={busy}
+                onClick={()=>open('見本・'+l,()=>textBook(examples[k],'合成データ'))}>{l}</button>)}
+              </div></details>}
             {error && <p role="alert">{error}</p>}
             {message && <p role="status">{message}</p>}
           </section>

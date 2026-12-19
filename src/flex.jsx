@@ -73,6 +73,7 @@ function FlexCheck({plan,sample}){
    let record=verified[key]
    if(server&&mode==='live'){
     const res=await fetch('/api/flex',{method:'POST',headers:{'Content-Type':'text/plain'},body:key})
+    if(res.status===409)throw Error('別のOneLake照合が進行中です。完了後にもう一度照合してください。')
     if(!res.ok)throw Error(res.status===401?'先に OneLake に接続してください。':res.status===422?await res.text():'取得できません。設定と接続を確認してください。')
     record=await res.json()
    }
