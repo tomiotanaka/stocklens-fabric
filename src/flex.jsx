@@ -1,6 +1,7 @@
 import React,{useMemo,useState} from 'react'
 import {ArrowRight,Database,FileSpreadsheet,ListOrdered} from 'lucide-react'
 import {flexPlan,flexHash,sameResult} from './flexLogic'
+import {WorkFive} from './five.jsx'
 import {FabricRoute} from './fabricRoute'
 import {server} from './data'
 import {Verdict} from './reviewPanel'
@@ -52,6 +53,7 @@ export function Flex({data,marks,company,update}){
    </div>
   </div>
   <p>直近3か月で未対応、原票待ち、対策後も差異が残る商品の順に優先。同じ条件は未計上の件数順、同数は入力時の商品登録順です。数量の一致だけでは原因を確定できません。</p>
+  <WorkFive items={order} name={k=>names.get(k)} source="この帳票の判定を使った試算"/>
   <FabricRoute/>
   <FlexCheck plan={result} sample={data.source==='example'&&['T01','F101'].includes(labels[0]?.id)}/>
  </section>

@@ -25,6 +25,7 @@ files=['.gitignore','package.json','package-lock.json','vite.config.js','index.h
        'docs/DASHBOARD.md','docs/DECISIONS.md','fabric/StockLens-transfer.dax']
 files+=['src/'+s for s in 'fabric.jsx fabricResults.js fabricRecord.json adaptive.js experiment.js experiments.jsx variants.json benchmark.json performance.jsx scenario.js diagnosis.js explain.jsx assistant.jsx charts.jsx data.js dialogs.jsx documents.js documents.json forecast.js improvements.jsx insights.js ledger.jsx main.jsx packed.json predictions.jsx similar.jsx style.css sync.jsx tables.jsx'.split()]
 files+=['pipeline/'+s for s in 'operations.py check_operations.py prepare_ledger.py ledger_import.py replay_check.py test_operations.py cloud_rules.py cloud_audit.py cloud_experiments.py test_cloud.py repeat.py replicates.json variants.py score_variants.mjs verify_variants.py measurement.py check_diagnosis.py analysis.py check_candidates.py check_detail.py check_documents.py check_prediction.py check_selection.py dashboard.py documents.py expected.json fabric_sync.py forecast_audit.mjs generate.py prepare_detail.py release.py requirements.txt run.py seed.json test_sync.py verify.py'.split()]
+files+=['src/five.js','src/five.jsx','src/five.css','five.test.js','pipeline/five.py','pipeline/test_five.py','fabric/StockLens-five.dax']
 files+=['src/intake.js','src/intake.jsx','src/intake.css','src/exampleWorkbook.js','intake.test.js']
 files+=['src/workbook.js','src/workspace.jsx','src/workspace.css','workbook.test.js']
 files+=['docs/IMPORT.md','src/importer.jsx','src/importer.css','src/importFiles.js','src/importModel.js','src/importSamples.js','import.test.js']
@@ -43,7 +44,7 @@ files+=['src/study.jsx','src/studyLogic.js','pipeline/cycle_store.py','pipeline/
         'pipeline/test_cycle.py','src/cycle.jsx','src/cycle.css','src/cycleLogic.js','src/cycleRecord.json','src/measure.jsx','cycle.test.js','docs/CYCLE.md']
 assert '/api/cycle' not in html and '月次フォロー' in html
 files+=['pipeline/delta_read.py','pipeline/test_delta_read.py','src/delta.jsx','src/delta.css','src/deltaRecord.json']
-assert not any(s in html for s in ('/api/delta','/connect-delta','onelake.dfs.fabric.microsoft.com'))
+assert not any(s in html for s in ('/api/five','/api/delta','/connect-delta','onelake.dfs.fabric.microsoft.com'))
 files+=['pipeline/build_lab.py','pipeline/fabric_lab.py','fabric/StockLens-Lab.ipynb','docs/FABRIC_LAB.md']
 files+=['pipeline/review_store.py','pipeline/test_review_store.py','src/shareReview.jsx']
 files+=['reviews.test.js','pipeline/review_audit.py','pipeline/review_score.mjs','pipeline/review_bridge.py','pipeline/test_review_bridge.py','docs/REVIEWS.md']

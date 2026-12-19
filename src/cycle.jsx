@@ -100,7 +100,7 @@ export function Cycle(){
  return <div className="cy">
   <section className="panel cyHeader">
    <div className="cyRow"><h2><ClipboardCheck size={21}/>棚卸しの差異を翌月まで追う</h2><span className="cyTag">{tab==='rebuild'||tab==='morning'||tab==='story'?'検証記録':cloud?'OneLake 共有':'端末内の練習'} · 架空データ</span></div>
-   <p>{tab==='rebuild'?'初期集計から翌月の点検順まで、設定と結果を確認します。':tab==='morning'?'数量が一致する伝票を、2つの点検順で比べます。':tab==='story'?'2026年12月18日の予約実行で取得した架空データです。操作はこの画面だけに反映されます。':'担当区分別の一覧に依頼を届けます。メール送信、外部への通知、帳簿の変更はありません。'}</p>
+   <p>{tab==='rebuild'?'初期集計から翌月の点検順まで、設定と結果を確認します。':tab==='morning'?'毎月選び直す6配分と、特定の5品を固定した試験を分けて比べます。':tab==='story'?'2026年12月18日の予約実行で取得した架空データです。操作はこの画面だけに反映されます。':'担当区分別の一覧に依頼を届けます。メール送信、外部への通知、帳簿の変更はありません。'}</p>
    <div className="cyButtons"><button aria-pressed={tab==='tasks'} onClick={()=>view('tasks')}>担当と再確認</button><button aria-pressed={tab==='morning'} onClick={()=>view('morning')}>朝の5品を比較</button><button aria-pressed={tab==='priority'} onClick={()=>view('priority')}>翌月の点検順</button><button aria-pressed={tab==='story'} onClick={()=>view('story')}>Fabricの検証例</button><button aria-pressed={tab==='measure'} onClick={()=>view('measure')}>時間と見逃しを測る</button><button aria-pressed={tab==='study'} onClick={()=>view('study')}>3組の比較テスト</button><button aria-pressed={tab==='rebuild'} onClick={()=>view('rebuild')}>設定と再現</button></div>
   </section>
   {tab==='priority'&&server&&cloud&&<div className="cyRow"><button disabled={busy} className="link" onClick={()=>sync()}>最新の順位を照合</button><p role="status">{msg}</p></div>}

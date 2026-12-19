@@ -1,0 +1,26 @@
+// Render the numeric fixture with pipeline/five.py before running.
+EVALUATE
+VAR Matches=DATATABLE("hitMonth",INTEGER,"hitItem",INTEGER,"numHit",INTEGER,{/*HITS*/})
+VAR ActiveRows=SELECTCOLUMNS(
+ FILTER('伝票','伝票'[pm]<48 && '伝票'[doneQty]<>'伝票'[postedQty]),
+ "docMonth",'伝票'[pm]+0,"itemCode",'伝票'[prodID]+0)
+VAR Periods=SELECTCOLUMNS(GENERATESERIES(3,47),"m",[Value])
+VAR Budgets=SELECTCOLUMNS(GENERATESERIES(0,5),"q",[Value])
+RETURN GENERATE(Periods,
+ VAR targetMonth=[m]
+ VAR pool=GROUPBY(FILTER(ActiveRows,[docMonth]>=targetMonth-3 && [docMonth]<targetMonth),
+    [itemCode],"cnt",COUNTX(CURRENTGROUP(),1))
+ VAR previousHits=SELECTCOLUMNS(FILTER(Matches,[hitMonth]=targetMonth-1),"k",[hitItem])
+ VAR waiting=FILTER(pool,[itemCode] IN previousHits)
+ RETURN GENERATE(Budgets,
+   VAR reserved=TOPN([q],waiting,[cnt],DESC,[itemCode],ASC)
+   VAR remaining=TOPN(5-COUNTROWS(reserved),EXCEPT(pool,reserved),[cnt],DESC,[itemCode],ASC)
+   VAR chosen=UNION(reserved,remaining)
+   VAR keysUsed=SELECTCOLUMNS(chosen,"k",[itemCode])
+   VAR h=SUMX(FILTER(Matches,[hitMonth]=targetMonth && [hitItem] IN keysUsed),[numHit])+0
+   VAR inspectedRows=COUNTROWS(FILTER(ActiveRows,[docMonth]=targetMonth && [itemCode] IN keysUsed))+0
+   RETURN ROW("a",MINX(chosen,[itemCode]),"b",MAXX(TOPN(2,chosen,[itemCode],ASC),[itemCode]),
+    "c",MAXX(TOPN(3,chosen,[itemCode],ASC),[itemCode]),"d",MAXX(TOPN(4,chosen,[itemCode],ASC),[itemCode]),
+    "e",MAXX(chosen,[itemCode]),"hits",h,"inspected",inspectedRows,"held",COUNTROWS(reserved)+0)
+ ))
+ORDER BY [q],[m]

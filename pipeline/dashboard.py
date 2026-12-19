@@ -227,6 +227,16 @@ class Handler(BaseHTTPRequestHandler):
         global pending,client,storage_auth,bridge_auth,delta_auth
         if not self.valid():return self.reply(code=403)
         if self.path!='/callback' and self.headers.get('Origin')!=BASE:return self.reply(code=403)
+        if self.path=='/api/five':
+            if not connected():return self.reply('Power BI に接続してください。',code=401)
+            session=bridge_auth
+            try:
+                from five import execute
+                result=execute(query_client(*session[:2]))
+                if bridge_auth is not session:return self.reply('接続が変更されました。',code=401)
+                return self.reply(json.dumps(result),'application/json')
+            except SyncError as exc:return self.reply(str(exc),code=422)
+            except Exception:return self.reply('点検枠を取得できません。',code=502)
         if self.path=='/api/cycle':return self.cycle()
         if self.path=='/api/flex':return self.delta_read(flex=True)
         if self.path=='/api/delta':return self.delta_read()

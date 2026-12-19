@@ -8,7 +8,7 @@
 
 **[300万明細のデモを開く](https://stocklens-fabric-demo.rinenqa.workers.dev/#demo)** · [ソースZIP](https://stocklens-fabric-demo.rinenqa.workers.dev/StockLens-source.zip) · [Power BIでの検証手順](docs/DETAIL.md) · [Fabric Sparkで300万行を再現](docs/FABRIC_LAB.md)
 
-**[朝の5品で見つかる伝票を比較](https://stocklens-fabric-demo.rinenqa.workers.dev/#morning)**　10月分と過去48か月で結果が逆転します。[月次集計から点検順までのFabricパイプラインと検証記録](docs/MONTHLY.md)も公開しています。
+**[朝の5品で見つかる伝票を比較](https://stocklens-fabric-demo.rinenqa.workers.dev/#morning)**　直前3か月だけで毎月5品を選び直し、6配分を45か月で比較します。前月の数量一致に1枠を確保すると、一致合計は32枚のまま点検する伝票が1,146枚から1,128枚に減りました。架空データの結果で、人の時間短縮は未測定です。[月次集計から点検順までのFabricパイプラインと検証記録](docs/MONTHLY.md)も公開しています。
 
 **[23位の片栗粉を、なぜ1位で点検するのか](https://stocklens-fabric-demo.rinenqa.workers.dev/#priority)**　「7月分を再確認済みにして比較」を押すと、優先を外した順位を試せます。Fabricの予約実行で算出した128品の順位と架空の判定を収録しています。[再現手順と検算値](docs/PRIORITY.md) · [3組の時間・見逃し比較](https://stocklens-fabric-demo.rinenqa.workers.dev/#study)
 
@@ -31,6 +31,8 @@
 | 全社TOP30、翌月候補 | 伝票と順位は再計算し、過去の予測成績を再利用しても6回の結果が一致 |
 
 食品卸の棚卸しを題材にした個人開発用デモです。商品・拠点とすべての取引は合成した見本です。会社のデータ、顧客情報、接続先設定、認証情報を同梱していません。
+
+[点検時間と見逃しを測る](https://stocklens-fabric-demo.rinenqa.workers.dev/#study)では、6枚ずつの目視と一致表示を3組比較できます。本人申告の比較CSVを複数選ぶと、各回の時間差の中央値と発見率をこの端末で集計します。
 
 ## Excel・CSV で自分の表を試す
 

@@ -1,0 +1,19 @@
+.fiveBox,.fiveWork,.studyMetrics{border:1px solid #d7e2ef;border-radius:12px;padding:18px;margin:18px 0;color:#193653;min-width:0;background:white;font-size:14px;line-height:1.65;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.fiveWork h3,.fiveBox h3,.studyMetrics h3{margin:10px 0;font-size:17px}
+.fiveWork p,.fiveBox p,.studyMetrics p{color:#425d79;margin:10px 0}
+.fiveWork li{padding:5px 0;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1px solid #e4edf6}
+.fiveWork ol{padding:0}.fiveWork small{font-size:13px;color:#485f78}
+.fivePick{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;max-width:480px}
+.fivePick button,.fiveGrid{font:inherit;color:inherit;border:1px solid #d7e2ef;background:white;border-radius:7px;padding:8px 0;cursor:pointer}
+.fivePick button[aria-pressed=true]{color:white;background:#18498b;border-color:#18498b}
+.fiveGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:right;width:100%;padding:6px 10px;border:1px solid transparent;border-bottom-color:#e4edf6;border-radius:0;font-size:14px}
+.fiveGrid>:first-child{text-align:left}
+div.fiveGrid{background:#f3f6fb;cursor:auto}
+button.fiveGrid[aria-pressed=true]{color:#154b9b;background:#eff6ff;border-color:#759dd3;border-radius:6px;font-weight:700}
+.fiveStats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.fiveStats div{font-size:13px;background:#eef5fe;border-radius:8px;padding:12px;color:#405874}
+.fiveStats strong{display:block;font-size:22px;color:#153760}
+.fiveBox .cyRow,.fiveBox details{margin:12px 0}
+.fiveBox a,.studyMetrics a{color:#164f9b;text-decoration:underline}
+@media(max-width:640px){.fiveBox,.fiveWork,.studyMetrics{padding:10px}.fiveGrid{font-size:12px;padding:8px 4px}.fiveStats{gap:4px}.fiveStats div{font-size:11px;padding:8px 4px}.fiveStats strong{font-size:16px}.fivePick{gap:3px}.fivePick button{font-size:13px}}
+.studyMetrics input[type=file]{max-width:100%}.studyMetrics input[type=checkbox]{width:17px;height:17px;vertical-align:middle}.studyMetrics summary{cursor:pointer}

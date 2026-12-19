@@ -1,4 +1,5 @@
 import React,{useState} from 'react'
+import {FiveReplay} from './five.jsx'
 import {catalog} from './data'
 import {docId} from './cycleLogic'
 import {rankNext} from './priorityLogic'
@@ -29,6 +30,7 @@ export function MonthCompare({cloud}){
  const connected=cloud?.batches.find(x=>x[0]===61)?.[3]===october.month[3]
  const current=connected&&cloud.priority?.status==='verified'&&cloud.priority.key===october.snapshot.key
  return <section className="panel cyPrior monthAudit">
+  <FiveReplay/>
   <div className="cyRow"><h2>朝の{budget}品で、どの伝票を拾えるか</h2><span className="cyTag">{current?'接続中の記録と一致':'Fabricの検証記録'}</span></div>
   <p>9月までの情報で点検順を固定し、選んだ商品の未計上伝票を調べます。優先枠には再確認が残った片栗粉が入ります。</p>
   <div className="cyRow monthPick"><div className="cyButtons" role="group" aria-label="照合するデータ">

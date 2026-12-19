@@ -41,3 +41,37 @@ export function restoreStudy(value){
   return valid?{pairs,first}:null
  }catch{return null}
 }
+
+const columns='組,順序,方式,経過ミリ秒,発見,見逃し,誤選択,選択番号,正解番号,計測区分'
+export function studyCsv(pairs,manual=false){
+ const mode=manual&&pairs.length===3?'本人申告':'練習'
+ const rows=pairs.flatMap((pair,i)=>pair.map((r,j)=>[i+1,j+1,r.aided?'一致表示':'目視',r.ms,r.hits,r.misses,r.falsePositives,r.answers.join('|'),r.expected.join('|'),mode].join(',')))
+ return [columns,...rows].join('\r\n')
+}
+export function readStudy(text){
+ const lines=text.replace(/^\uFEFF/,'').trimEnd().split(/\r?\n/)
+ const invalid=()=>{throw Error('3組を終えた本人申告の比較CSVだけを選んでください。')}
+ if(lines.shift()!==columns||lines.length!==6)invalid()
+ const pairs=[[],[],[]]
+ const ids=s=>s?s.split('|').map(Number):[]
+ for(const [i,line] of lines.entries()){
+  const values=line.split(',')
+  const [n,j,type,ms,hits,misses,fp,answers,expected,tag]=values
+  if(values.length!==10||tag!=='本人申告'||!['目視','一致表示'].includes(type)||n!==String(1+(i>>1))||j!==String(1+i%2)||
+     ![ms,hits,misses,fp].every(x=>/^\d+$/.test(x))||Number(ms)>86400000||
+     ![answers,expected].every(x=>!x||/^\d+(\|\d+)*$/.test(x)))invalid()
+  pairs[i>>1].push({aided:type==='一致表示',ms:+ms,hits:+hits,misses:+misses,falsePositives:+fp,answers:ids(answers),expected:ids(expected)})
+ }
+ if(!restoreStudy(JSON.stringify({pairs,first:pairs[0][0].aided})))invalid()
+ return pairs
+}
+export function studyGroup(texts){
+ if(!texts.length||texts.length>50)throw Error('1〜50回分を選んでください。')
+ const all=texts.map(readStudy)
+ const keys=all.map(p=>JSON.stringify(p.flat().map(r=>[r.ms,r.aided,[...r.answers].sort(),[...r.expected].sort()])))
+ if(new Set(keys).size!==keys.length)throw Error('同じ結果が重複しています。再選択してください。')
+ const results=all.map(summary)
+ const diffs=results.map(([a,b])=>a.ms-b.ms).sort((a,b)=>a-b)
+ const mid=Math.floor(diffs.length/2)
+ return {n:all.length,median:(diffs[mid]+diffs[Math.floor((diffs.length-1)/2)])/2,totals:summary(all.flat())}
+}

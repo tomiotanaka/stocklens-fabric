@@ -1,4 +1,5 @@
 import React,{useMemo,useState} from 'react'
+import {WorkFive} from './five.jsx'
 import {label,catalog} from './data'
 import {docId,causes,remedies} from './cycleLogic'
 import {rankNext,outcomes} from './priorityLogic'
@@ -20,6 +21,7 @@ export function Priority({batches,events,cloud,all,open}){
   <div className="cyRow"><b>優先 {total}品 ／ 全{rows.length}品</b><button className="link" onClick={()=>toggle(!expanded)}>{expanded?'上位5品に戻す':'上位30品を見る'}</button></div>
   <div className="slRank"><strong>点検順</strong><strong>商品</strong><strong>枚数順</strong><strong>優先理由</strong></div>
   {top.map(([sku,n,k,,,,base],i)=><div key={sku} className={'slRank '+(i<total?'slHot':'')}><b>{i+1}位</b><span>{catalog[sku].name}<small>　{n}枚</small></span><span>{base}位</span><span>{i<total?levels[k]:'通常'}</span></div>)}
+  <WorkFive items={rows.map(([k,count,weight])=>({k,count,weight}))} name={k=>catalog[k].name} source={verified?"OneLake の照合済み順位から配分":"端末の仮順位から配分"}/>
   <h3>原因と対策別に翌月を確認</h3>
   {stats.length?stats.map(([c,r,again,clear,wait])=><p className="slStat" key={c+':'+r}><b>{causes[c]} ／ {remedies[r]}</b><br/>差異あり {again}件　差異なし {clear}件　未着 {wait}件</p>):<p>対策を記録すると、翌月の結果をここに集計します。</p>}
   <p>集計単位は伝票です。同じ商品の差異が残っても、原因が同じか、対策が効いたかは原票で確認してください。</p>
