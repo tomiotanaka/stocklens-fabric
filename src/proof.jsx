@@ -17,7 +17,7 @@ export function Flow(){
   <ol>{steps.map(([Icon,title,help],i)=><li key={title}>
    <Icon size={21}/><b>{i+1}　{title}</b><span>{help}</span>{i<3&&<ArrowRight className="prNext" size={16}/>}
   </li>)}</ol>
-  <p>公開版では端末内で分析できます。Fabric を使う場合は利用権限と容量が必要です。帳票の配置と実行は毎回手動です。架空データの月次自動処理は別の試験です。</p>
+  <p>公開版では端末内で分析できます。Fabric を使う場合は利用権限と容量が必要です。接続版では専用CSVの配置と結果の読み戻しをまとめられます。Notebookの起動は別途必要です。架空データの月次自動処理は別の試験です。</p>
  </section>
 }
 function Check({rows}){
@@ -86,6 +86,7 @@ export function Proof(){
  {server?<Check rows={rows}/>:<p>この画面は端末内で再計算します。接続版は同じ架空の1,000組を Power BI の DAX で検算できます。</p>}
  <div className="prLinks"><a href="#morning">朝の5品を45か月で比較 →</a><a href="#study">自分の点検時間を測る →</a></div>
  </section>
+ <div className="prLinks"><a href="#field">移動割合を変えて10万組の見逃しを比較 →</a></div>
  <Flow/>
  <div className="prLinks"><a href="#import">帳票を取り込む →</a><a href="#rebuild">月次処理の再現手順 →</a></div>
  </main>

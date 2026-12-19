@@ -6,6 +6,7 @@ import {FabricRoute} from './fabricRoute'
 import {server} from './data'
 import {Verdict} from './reviewPanel'
 import {needsReceipt} from './reconcile'
+import {FieldCSV,History} from './field.jsx'
 import {states} from './reviews'
 import verified from './flexRecord.json'
 import './flex.css'
@@ -46,7 +47,8 @@ export function Flex({data,marks,company,update}){
     <p>原票の判定　{states[flag]}</p>
     <strong>{status[x[4]+2]}</strong>
     {demo?<><p>計上漏れを直した想定です。10月は福岡 −1個、大阪 ＋1個が残ります。</p>
-     <button className="secondary" onClick={()=>save(d.key,flag===3?[0,0,0]:[3,1,4])}>{flag===3?'未判定に戻す':'対策済みにして比べる'}</button></>:<><p>原票を確認して選択してください。明細がなければ判定を保留します。</p><Verdict key={d.key+':'+marks.get(d.key)} d={d} save={save} mark={marks.get(d.key)}/></>}
+     <button className="secondary" onClick={()=>save(d.key,flag===3?[0,0,0]:[3,1,4])}>{flag===3?'未判定に戻す':'対策済みにして比べる'}</button>
+     <button className="link" onClick={()=>save(d.key,[2,1,1])}>原因確認・未対応で試す</button></>:<><p>原票を確認して選択してください。明細がなければ判定を保留します。</p><Verdict key={d.key+':'+marks.get(d.key)} d={d} save={save} mark={marks.get(d.key)}/></>}
    </div>
    <div><h3><ListOrdered size={18}/>3　{nextMonth} の点検順</h3>
     <div aria-live="polite">{order.slice(0,limit).map(({k,weight,count},i)=><div className="flItem" key={k}><b>{i+1}　{names.get(k)}</b><span>{weights[weight]} · {count}件</span></div>)}</div>
@@ -55,7 +57,9 @@ export function Flex({data,marks,company,update}){
    </div>
   </div>
   <p>直近3か月で未対応、原票待ち、対策後も差異が残る商品の順に優先。同じ条件は未計上の件数順、同数は入力時の商品登録順です。数量の一致だけでは原因を確定できません。</p>
+  <History labels={labels} marks={marks} selection={d}/>
   <WorkFive items={order} name={k=>names.get(k)} source="この帳票の判定を使った試算"/>
+  <FieldCSV plan={result}/>
   <FabricRoute/>
   <FlexCheck plan={result} sample={data.source==='example'&&['T01','F101'].includes(labels[0]?.id)}/>
  </section>

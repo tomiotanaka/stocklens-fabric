@@ -103,7 +103,7 @@ class Handler(BaseHTTPRequestHandler):
         delta_auth = (result['access_token'], time.monotonic()+max(0,int(result.get('expires_in',300))-60))
         return self.reply('OneLake に接続しました。元の画面に戻り、「共有を開始」または「4表を更新」を押してください。')
 
-    def delta_read(self,flex=False):
+    def delta_read(self,flex=False,send=False):
         auth = delta_auth
         if not auth or auth[1] <= time.monotonic():
             return self.reply('OneLake に接続してください。',code=401)
@@ -112,7 +112,13 @@ class Handler(BaseHTTPRequestHandler):
         try:
             from delta_read import fetch, DeltaError
             try:
-                if flex:
+                if send:
+                    from field_send import queue
+                    size=int(self.headers.get('Content-Length','0'))
+                    if not 0<size<=4000000 or self.headers.get_content_type()!='application/json' or self.headers.get('X-StockLens')!='send-csv':
+                        return self.reply(code=400)
+                    result=queue(auth[0],self.rfile.read(size).decode('ascii'))
+                elif flex:
                     import flex_read
                     size=int(self.headers.get('Content-Length','0'))
                     if size!=64 or self.headers.get_content_type()!='text/plain':
@@ -241,6 +247,7 @@ class Handler(BaseHTTPRequestHandler):
             except SyncError as exc:return self.reply(str(exc),code=422)
             except Exception:return self.reply('照合結果を取得できません。',code=502)
         if self.path=='/api/cycle':return self.cycle()
+        if self.path=='/api/field-send':return self.delta_read(send=True)
         if self.path=='/api/flex':return self.delta_read(flex=True)
         if self.path=='/api/delta':return self.delta_read()
         if self.path=='/api/delta-disconnect':

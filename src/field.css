@@ -1,0 +1,26 @@
+.slField{max-width:900px}
+.slField h2{font-size:19px;margin:24px 0 6px}
+.fdControls,.fdAnswer>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.fdControls{margin:22px 0 16px}
+.fdControls .prSwitch{margin:7px 0 0}
+.fdControls label,.fdCSV label{display:flex;align-items:center;gap:8px;padding:8px 0;cursor:pointer}
+.fdControls input,.fdCSV input{width:18px;height:18px;flex:none;accent-color:#1758b6}
+.fdAnswer{background:#eef5ff;border-radius:12px;padding:16px 20px;color:#153865}
+.fdAnswer strong{font-size:28px;font-variant-numeric:tabular-nums;color:#006b59}
+.fdAnswer span:first-child{color:#006b59}
+.fdAnswer span:last-child{color:#8d4b06}
+.fdBar{margin:8px 0;height:14px;border-radius:6px;overflow:hidden;background:#efb768}
+.fdBar i{background:#008476;height:100%}
+.fdHistory{margin:16px 0;border-block:1px solid #dbe3f0;padding:16px 0}
+.fdHistory h3{margin:0;font-size:17px}
+.fdHistory .fdAdvice{padding:10px 14px;background:#edf4ff;color:#254877;border-radius:8px}
+.fdHistory a,.fdCSV a{color:#194ead;font-weight:600}
+.fdCSV{overflow-wrap:anywhere}
+.fdHistory .fdTable,.slField .fdTable{width:100%;border-collapse:collapse;table-layout:fixed;min-width:0;color:#183553;font-size:14px;font-variant-numeric:tabular-nums}
+.fdTable :is(td,th){white-space:normal;overflow-wrap:anywhere;text-align:right;border-bottom:1px solid #dde6f1;padding:10px 8px;height:auto}
+.fdTable thead{background:#f2f6fc}
+.fdTable th:first-child{text-align:left;width:31%}
+.slField .fdTable tbody tr:last-child,.fdHistory .fdTable tbody tr:nth-child(2){background:#eaf8f5;color:#006655}
+@media(max-width:580px){.fdHistory .fdTable,.slField .fdTable{font-size:12px}.fdTable :is(td,th){padding:7px 3px}.fdAnswer{padding:12px}.fdAnswer strong{font-size:23px}}
+.slFlex .fdCSV label{display:flex;align-items:center;gap:8px}
+.slFlex .fdCSV input[type=checkbox]{width:18px;flex:0 0 18px;margin:0}

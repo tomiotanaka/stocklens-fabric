@@ -17,6 +17,6 @@ export function FabricRoute(){
   <div className="flPath"><b>{start}</b><ArrowRight size={17}/><b>{work}</b><ArrowRight size={17}/><b>{out}</b></div>
   {active===0&&<Flow/>}
   <p aria-live="polite">{note}</p>
-  <p>公開版は端末計算と保存記録を使います。接続版でも帳票の出力・配置と原票の判定は人が行います。</p>
+  <p>公開版は端末計算と保存記録を使います。接続版では専用CSVの配置と結果の取得をまとめられます。原票の判定は人が行います。</p>
  </details>
 }
