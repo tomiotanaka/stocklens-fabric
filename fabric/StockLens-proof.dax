@@ -9,6 +9,7 @@ RETURN
  "idx", [seqNo], "truth", [causeFlag],
  "srcOK", INT([sentDiff] == -([unitsA]+[unitsB])),
  "pairOK", INT([sentDiff] == -([unitsA]+[unitsB]) && [receivedDiff] == [unitsA]+[unitsB]),
- "soloOK", INT([unitsB] == 0 && [sentDiff] == -[unitsA] && [receivedDiff] == [unitsA])
+ "soloOK", INT([unitsB] == 0 && [sentDiff] == -[unitsA] && [receivedDiff] == [unitsA]),
+ "withMissing", INT([sentDiff] == -([unitsA]+[unitsB]) && (ISBLANK([receivedDiff]) || [receivedDiff] == [unitsA]+[unitsB]))
  )
 ORDER BY [idx]

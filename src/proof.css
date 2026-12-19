@@ -35,3 +35,12 @@
 .studyLog button{margin:8px 12px 8px 0}
 .slTrial progress{width:100%;height:9px;accent-color:#194dff}
 .slTrial a{color:#184a9d}
+
+.prSwitch{flex-wrap:wrap}
+.prExtra>div:first-child{background:#fff3e5;color:#934402}
+.prExtra>div:nth-child(2){background:#e7f7f1;color:#006754}
+.prCost table{width:100%;table-layout:fixed;border-collapse:collapse;font:inherit;white-space:normal}
+.prCost th,.prCost td{padding:8px;text-align:left;white-space:normal;border-bottom:1px solid #d8e3f0}
+.prCost thead{background:#f3f7fd}
+.prCost th:nth-child(2){width:42%}
+@media(max-width:600px){.prCost table{font-size:12px}.prCost th,.prCost td{padding:6px 4px}.prSwitch button{flex:1 0 auto}}

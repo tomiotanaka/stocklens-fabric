@@ -5,6 +5,7 @@ import {WorkFive} from './five.jsx'
 import {FabricRoute} from './fabricRoute'
 import {server} from './data'
 import {Verdict} from './reviewPanel'
+import {needsReceipt} from './reconcile'
 import {states} from './reviews'
 import verified from './flexRecord.json'
 import './flex.css'
@@ -38,7 +39,8 @@ export function Flex({data,marks,company,update}){
     {labels.length>51&&<label>伝票番号で移動<input type="search" onChange={e=>{const found=labels.find(v=>v.id===e.target.value);if(found)select(found.key)}}/></label>}
     <p>{names.get(x[2])}　{r[2]}<br/>未計上合計 ／ 棚卸差異</p>
     {[4,7].filter(i=>r[i]).map(i=><div key={i} className="flRow"><span>{r[i]}</span><b>{r[i+1]} ／ {r[i+2]} {r[14]}</b></div>)}
-    <strong>{r[0]}</strong>
+    <strong>{needsReceipt(r)?'追加確認・入庫明細なし':r[0]}</strong>
+    {needsReceipt(r)&&<p>出庫側は一致しています。入庫先の棚卸し行と受領記録を確認してください。</p>}
    </div>
    <div><h3><Database size={18}/>2　翌月の差異を確認</h3>
     <p>原票の判定　{states[flag]}</p>

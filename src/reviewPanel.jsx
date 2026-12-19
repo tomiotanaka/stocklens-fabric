@@ -3,6 +3,7 @@ import { states, actions, reasons, mergeReviews, packReviews, queue } from './re
 import { checkRows, sampleRows } from './reviewDemo'
 import { server, label, catalog, units, latest, offices } from './data'
 import { rankAt } from './forecast'
+import {needsReceipt} from './reconcile'
 import stats from './reviewStats.json'
 import control from './controlStats.json'
 import { ShareReview } from './shareReview'
@@ -22,7 +23,7 @@ function Evidence() {
       <h4>正解を設定した移動8例（原因あり4例）</h4>
       {matrix.map(({ tp, fp, fn }, i) => (
         <div className="rvLine" key={i}>
-          <b>{['出庫側だけ', '両側の合計', '両側で各1枚'][i]}</b>
+          <b>{['出庫側だけ', '両側の合計', '両側で各1枚', '両側＋入庫明細なし'][i]}</b>
           <span>
             正検出 {tp}　誤検出 {fp}　見逃し {fn}
           </span>
@@ -40,7 +41,7 @@ function Evidence() {
       </p>
       {stats.holdout.map(({ tp, fp, fn }, i) => (
         <div key={i} className="rvLine">
-          <b>{['出庫側だけ', '両側の合計', '両側で各1枚'][i]}</b>
+          <b>{['出庫側だけ', '両側の合計', '両側で各1枚', '両側＋入庫明細なし'][i]}</b>
           <span>
             正検出 {tp}　誤検出 {fp}　見逃し {fn}
           </span>
@@ -184,7 +185,7 @@ export function ReviewPanel({ all, rows, marks, update, month, demo = false, fol
   if (!d) return null
   const r = d.row,
     done = all.filter((x) => marks.has(x.key))
-  const side = (i) => r[i] + '　未計上合計 ' + r[i + 1] + ' ／ 棚卸 ' + r[i + 2] + r[14]
+  const side = (i) => r[i] + '　未計上合計 ' + r[i + 1] + ' ／ 棚卸 ' + r[i + 2] + (r[i+2]==='不明'?'':r[14])
   function save(key, v) {
     const next = new Map(marks)
     if (v[0]) next.set(key, v)
@@ -239,13 +240,13 @@ export function ReviewPanel({ all, rows, marks, update, month, demo = false, fol
       </label>
       <div className="rvEvidence">
         <b>
-          {d.signal}　·　{r[2]}
+          {!demo && needsReceipt(r)?'追加確認・入庫明細なし':d.signal}　·　{r[2]}
         </b>
         <span>{side(4)}</span>
         {r[7] && <span>{side(7)}</span>}
       </div>
       <p>
-        {d.signal === '両端・単独'
+        {!demo && needsReceipt(r) ? '出庫側の合計は一致。入庫先の棚卸し明細と受領記録を確認してください。移動や計上漏れは未確定です。' : d.signal === '両端・単独'
           ? '出庫・入庫の未計上が各1枚。両拠点の受領記録と取消の有無を確認してください。'
           : '数量だけで判断せず、元の伝票・実績・締め時刻を確認してください。'}
       </p>

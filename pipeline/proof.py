@@ -30,7 +30,7 @@ def execute(query):
     check(len(rows)==1000,'検算対象が1,000組そろいません。')
     result = []
     for i,r in enumerate(rows,1):
-        vals = [r.get('['+k+']') for k in ('idx','truth','srcOK','pairOK','soloOK')]
+        vals = [r.get('['+k+']') for k in ('idx','truth','srcOK','pairOK','soloOK','withMissing')]
         check(all(type(x) is int for x in vals) and vals[0]==i and set(vals[1:]) <= {0,1},
               '試験番号または判定が不正です。')
         result.append(vals)

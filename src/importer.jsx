@@ -2,7 +2,7 @@ import { Intake, Availability } from './intake.jsx'
 import { exampleSheet, settings } from './intake.js'
 import {overview} from './workbook'
 import {Frame,Overview,Welcome,alias} from './workspace'
-import {reconcile as reviewLedger} from './reconcile'
+import {reconcile as reviewLedger,needsReceipt} from './reconcile'
 import { ReviewPanel } from './reviewPanel'
 import { reviewRows, queue, states } from './reviews'
 import React, { useState, useMemo, useRef } from 'react'
@@ -486,13 +486,18 @@ function Results({ data, guided, marks, update, company, page, go, keep }) {
     [selectedSite, setSite] = useState(''),
     [localTab, localView] = useState(guided ? 'docs' : 'items'),
     [term, search] = useState(''),
-    [limit, more] = useState(30)
+    [limit, more] = useState(30),
+    [onlyMissing, filterMissing] = useState(false)
   const tab = page || localTab, view = page ? go : localView
   const globalPage=['top','branches','follow','fabric'].includes(page)
   const site=globalPage?'':selectedSite
   const summary = useMemo(()=>overview(data,month,site),[data,month,site])
   const r = useMemo(() => evaluate(data, month, site), [data, month, site])
-  const all = useMemo(() => reviewRows([company,data.source], month, reviewLedger(data,month,'',true)), [data, month, company])
+  const detailed = useMemo(()=>reviewLedger(data,month,'',true),[data,month])
+  const all = useMemo(() => reviewRows([company,data.source],month,detailed),[detailed,month,company])
+  const visibleDocs=useMemo(()=>site?detailed.filter(row=>row[4]===site||row[7]===site):detailed,[detailed,site])
+  const missingDocs=useMemo(()=>visibleDocs.filter(needsReceipt),[visibleDocs])
+  const missingOnly=tab==='docs'&&onlyMissing&&missingDocs.length>0
   const rows = useMemo(() => site ? all.filter(d=>d.row[4]===site || d.row[7]===site) : all,[all,site])
   function follow(d) {
     const [y,m] = month.split('-').map(Number)
@@ -567,14 +572,15 @@ function Results({ data, guided, marks, update, company, page, go, keep }) {
           '移動先の残差',
           '単位',
         ],
-        r.ledger,
+        (missingOnly?missingDocs:visibleDocs).map(row=>needsReceipt(row)
+          ? ['追加確認（入庫明細なし）',...row.slice(1,15)] : row.slice(0,15)),
         '残差は棚卸し差異から同じ月・拠点・商品の未計上合計を引いた数量です。移動は両側を確認します。複数伝票の合計は各行に再掲しています。重複集計せず、原票で確認してください。',
       ],
     }),
-    [r, site, reviewed,summary],
+    [r, site, reviewed,summary,missingOnly,missingDocs,visibleDocs],
   )
   const [label, head, values, note] = report[tab] || report.items
-  React.useEffect(()=>{reset()},[tab])
+  React.useEffect(()=>{reset()},[tab,month,site,data])
   const matches = useMemo(
     () =>
       term
@@ -586,6 +592,7 @@ function Results({ data, guided, marks, update, company, page, go, keep }) {
   )
   const reset = () => {
     more(30)
+    filterMissing(false)
     search('')
   }
   return (
@@ -660,6 +667,11 @@ function Results({ data, guided, marks, update, company, page, go, keep }) {
           ))}
         </div>}
         <p>{note}</p>
+        {tab==='docs'&&missingDocs.length>0&&<div className="imNotice">
+          <strong>追加確認　出庫一致・入庫明細なし {missingDocs.length}枚</strong>
+          <p>同じ月・商品で出庫元の不足と未計上合計が一致し、入庫先の棚卸し行がありません。差異ゼロの行を省く帳票もあります。受領記録と取消の有無を確認してください。</p>
+          <button type="button" className="secondary" aria-pressed={missingOnly} onClick={()=>{filterMissing(!missingOnly);search('');more(30)}}>{missingOnly?'全伝票に戻す':'追加確認だけ表示'}</button>
+        </div>}
         <div className="imLine">
           <input
             aria-label="分析結果を検索"
@@ -724,7 +736,7 @@ function Results({ data, guided, marks, update, company, page, go, keep }) {
                 : '該当する明細がありません。対象月と営業所を確認してください。'}
           </p>
         )}
-        {tab === 'docs' && <ReviewPanel key={month+site} {...{all,rows,marks,update,month,follow,keep}}/>}
+        {tab === 'docs' && <ReviewPanel key={month+site+missingOnly} {...{all,marks,update,month,follow,keep}} rows={missingOnly?rows.filter(d=>needsReceipt(d.row)):rows}/>}
         {matches.length > limit && (
           <button className="link" onClick={() => more(limit + 50)}>
             続きを表示

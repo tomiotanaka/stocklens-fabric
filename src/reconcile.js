@@ -152,3 +152,22 @@ export function verifyPaste(page, text) {
   compare(page, rows)
   return rows.length
 }
+
+// Inspect the existing detailed tuple without changing the persisted review key.
+// An absent inventory line is not an observed zero, or proof of a transfer.
+export function needsReceipt(row) {
+  return row[2] === '移動' && !!row[7] && row[15] > row[16] &&
+    Number(row[5]) < 0 && Number(row[5]) === Number(row[6]) && row[9] === '不明'
+}
+
+// Only use after compare() has verified every Power BI page. Join the endpoints
+// on the client so no additional identifiers are sent to the service.
+export function receiptCount(data, month, byGroup) {
+  const { movements } = groupBalances(data, month)
+  return movements.filter(({t,a,b}) => {
+    if (t.kind !== '移動' || !b || t.done <= t.posted) return false
+    const source = byGroup.get(a.n), dest = byGroup.get(b.n)
+    guard(source && dest, '出庫元または入庫先の照合結果がありません。')
+    return source[8] === 1 && source[3] < 0 && dest[1] === 0
+  }).length
+}

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { CloudCheck, Download } from 'lucide-react'
 import { zipSync, strToU8 } from 'fflate'
-import { plan, compare, verifyPaste } from './reconcile'
+import { plan, compare, verifyPaste, receiptCount } from './reconcile'
 import template from '../fabric/StockLens-import.dax?raw'
 import { server } from './data'
 
@@ -119,6 +119,7 @@ function Run({ data, month }) {
     warn('')
     start(true)
     finish(null)
+    const byGroup = new Map()
     let hits = 0,
       remaining = 0,
       docs = 0,
@@ -146,6 +147,7 @@ function Run({ data, month }) {
         const values = await response.json()
         compare(page, values)
         for (const row of values) {
+          byGroup.set(row[0],row)
           if (row[4]) docs++
           hits += row[8]
           if (row[1] && row[4] && row[9]) remaining++
@@ -156,6 +158,7 @@ function Run({ data, month }) {
         }
       }
       finish({
+        missing:receiptCount(data,month,byGroup),
         hits,
         remaining,
         docs,
@@ -249,6 +252,7 @@ function Run({ data, month }) {
           {result.docs > 0 && (
             <p>棚卸しと未計上の両方があり、残差のある組　{result.remaining.toLocaleString()}組</p>
           )}
+          {result.docs > 0 && <p>Power BI の検算結果から端末で抽出した追加確認（出庫一致・入庫明細なし）　{result.missing}枚</p>}
           {result.complete && (
             <p>
               全拠点の差引額 {result.net.toLocaleString()}円　／　絶対差異額 {result.gross.toLocaleString()}円
