@@ -1,10 +1,12 @@
 # StockLens | 棚卸し差異を伝票まで追う
 
+**[StockLens を開く](https://stocklens-fabric-demo.rinenqa.workers.dev/)**　初回は「自社データを取り込む」で棚卸しを選び、列と数量の向きを確認します。翌月からは同じブラウザで「翌月・伝票を追加」。表示月や営業所を切り替えて比較し、「月別履歴」でCSVを保存できます。[毎月の使い方と保存範囲](docs/IMPORT.md)
+
 **[棚卸しの伝票から翌月の点検順を試す](https://stocklens-fabric-demo.rinenqa.workers.dev/#monthly)**　2拠点から3拠点に増える見本で判定と順位の関係を試せます。[自社帳票の取り込みとFabricでの検算](docs/FLEX.md)
 
 [Fabric の設定を1画面で確認](https://stocklens-fabric-demo.rinenqa.workers.dev/#rebuild) · [空のワークスペースで300万明細から翌月の点検順までを再現する手順](docs/REBUILD.md)
 
-**[登録不要のデモを開く](https://stocklens-fabric-demo.rinenqa.workers.dev/)** · [ソースZIP](https://stocklens-fabric-demo.rinenqa.workers.dev/StockLens-source.zip) · [Power BIでの検証手順](docs/DETAIL.md) · [Fabric Sparkで300万行を再現](docs/FABRIC_LAB.md)
+**[300万明細のデモを開く](https://stocklens-fabric-demo.rinenqa.workers.dev/#demo)** · [ソースZIP](https://stocklens-fabric-demo.rinenqa.workers.dev/StockLens-source.zip) · [Power BIでの検証手順](docs/DETAIL.md) · [Fabric Sparkで300万行を再現](docs/FABRIC_LAB.md)
 
 **[朝の5品で見つかる伝票を比較](https://stocklens-fabric-demo.rinenqa.workers.dev/#morning)**　10月分と過去48か月で結果が逆転します。[月次集計から点検順までのFabricパイプラインと検証記録](docs/MONTHLY.md)も公開しています。
 
@@ -32,11 +34,11 @@
 
 ## Excel・CSV で自分の表を試す
 
-「Excel・CSV取込」→ 「2拠点の照合を体験」→「伝票照合」。T72012で福岡の不足11個と大阪の過剰11個を確認します。[入力形式と詳しい操作手順](docs/IMPORT.md)
+「自社データを取り込む」→「見本で試す・6業種のCSVを入手する」→「2拠点の照合を体験」→「伝票照合」。T72012で福岡の不足11個と大阪の過剰11個を確認します。[入力形式と詳しい操作手順](docs/IMPORT.md)
 
 「自社の帳票で始める手順・見本CSV」から、水産卸・小売・製造・布地卸・通販・化学原料の架空CSVを保存できます。「水産卸」では実棚の不足0.6kgから未計上出庫0.5kgを引き、残る不足0.1kgを追えます。「小売」は不足を正とするPOS帳票、「製造」は塗料の仕入を扱います。別の見本や手元の帳票を使う前にデータをクリアしてください。
 
-会社ごとに列と符号を設定できます。公開デモは端末内で集計し、再読み込みで明細が消えます。「Fabric照合」で選択月の全営業所の検算用DAXを保存できます。Power BIの実行結果を貼り戻すと、10列を全行比較します。接続版は本人が送信を許可したときだけ、数値をPower BIの一時表で再集計します。モデルに書き込まず、自動同期もしません。以下の300万明細の実験は別の合成データです。
+会社ごとに列と符号を設定できます。自社の帳票は初期設定でこのブラウザのIndexedDBに保存されます。原本は別途保管し、共用端末での保存は避けてください。見本とは別管理です。「Fabric照合」で選択月の全営業所の検算用DAXを保存できます。Power BIの実行結果を貼り戻すと、10列を全行比較します。接続版は本人が送信を許可したときだけ、数値をPower BIの一時表で再集計します。モデルに書き込まず、自動同期もしません。以下の300万明細の実験は別の合成データです。
 
 ## 配布物とデータの流れ
 

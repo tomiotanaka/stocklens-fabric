@@ -177,7 +177,7 @@ export function Verdict({ d, mark, save }) {
     </div>
   )
 }
-export function ReviewPanel({ all, rows, marks, update, month, demo = false, follow }) {
+export function ReviewPanel({ all, rows, marks, update, month, demo = false, follow, keep }) {
   const [pick, select] = useState(''),
     [msg, tell] = useState('')
   const d = rows.find((x) => x.key === pick) ?? rows.find((x) => x.signal === '両端・単独') ?? rows[0]
@@ -292,7 +292,7 @@ export function ReviewPanel({ all, rows, marks, update, month, demo = false, fol
       <p>
         {demo
           ? '架空の判定をこのブラウザに保存します。'
-          : '判定はこの画面のメモリのみ。データを消去する前に確認ファイルを保存してください。'}{' '}
+          : keep ? '判定は明細と一緒にこのブラウザに保存されます。' : '判定はこの画面のメモリのみ。データを消去する前に確認ファイルを保存してください。'}{' '}
         自動同期・帳簿の変更はありません。
       </p>
       {demo && <Evidence />}

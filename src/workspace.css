@@ -1,0 +1,53 @@
+.wbHost{min-width:0}
+.wbWelcome,.wbStart{max-width:1050px;margin:auto;padding:clamp(16px,4vw,48px)}
+.wbWelcome{padding-top:clamp(34px,11vh,120px);color:#142c51}
+.wbLogo{font-size:29px;letter-spacing:-1.4px;font-weight:850;margin-bottom:36px}
+.wbLogo span,.wbWelcome a,.wbBar a,.wbStart a{color:#194dff}
+.wbWelcome p{margin:14px 0;color:#50617d}
+.wbChoices,.wbColumns,.wbPaths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.wbChoices{margin:30px 0 22px}
+.wbChoices>a,.wbChoices>button{color:#173865;border-radius:18px;border:1px solid #d4deed;padding:clamp(18px,3vw,34px);text-align:left;display:flex;flex-direction:column;gap:14px;background:white;text-decoration:none;align-items:flex-start;justify-content:start;line-height:1.75}
+.wbChoices>button{background:#12336a;color:white;border-color:#12336a}
+.wbChoices b{font-size:clamp(18px,1.6vw,24px)}
+.wbChoices strong,.wbBar strong{display:flex;align-items:center;gap:10px;margin-top:auto}
+.wbChoices>*:hover{box-shadow:0 5px 18px #15356716;outline:2px solid #6f99ff}
+.wbStart .wbLogo{margin-bottom:8px}
+.wbStart>div:first-child,.wbBar,.wbLead,.wbRow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.wbStart details.wbSamples summary{cursor:pointer;color:#1b4dc8;font-weight:650}
+.wbSamples[open] summary{margin-bottom:14px}
+.wbBar,.wbLead{padding:14px 18px;border-radius:12px;background:#e5f5ef;color:#096552;font-size:14px;overflow-wrap:anywhere}
+.wbBar strong{margin:0}
+.wbBar select{max-width:100%;background:#fff;color:#284066;border-radius:7px;padding:7px;border:1px solid #bdcfdb}
+.wbApp header{justify-content:space-between}
+.wbApp .imRoot{width:100%}
+.wbApp nav button:disabled{color:#72829c;cursor:default}
+.wbLead{background:#e8efff;color:#133263;padding:22px}
+.wbLead h2{margin:6px 0}
+.wbStatus{position:sticky;z-index:150;top:0;background:#fff3d8;color:#773900;padding:12px;text-align:center}
+.wbRow{border-bottom:1px solid #e1e8f1;padding:8px 0;justify-content:start}
+.wbRow b{flex:1}.wbRow small,.wbBars small{font-size:13px;color:#526580}
+.wbBars{display:grid;gap:5px}
+.wbBars>button{display:grid;text-align:left;grid-template-columns:auto minmax(35px,1fr) auto;gap:6px 14px;padding:10px;border-radius:8px}
+.wbBars small{grid-column:1/-1}
+.wbBars>button[aria-pressed=true],.wbBars>button:hover{background:#eff4fc}
+.wbBars i{display:block;background:#dfe7f5;height:10px;border-radius:6px}
+.wbBars i i{background:#245ce4}
+.wbPaths{grid-template-columns:repeat(3,minmax(0,1fr))}
+.wbPaths button{display:grid;text-align:left;grid-template-columns:1fr auto;justify-items:start}
+.wbPaths span{font-size:13px;grid-area:2/1;color:#425b76}
+.wbPaths svg{grid-area:1/2/3/3}
+.wbApp .imTabs{flex-wrap:wrap}
+@media(max-width:800px){
+ .wbChoices,.wbColumns,.wbPaths{grid-template-columns:minmax(0,1fr)}
+ .wbLogo{margin-bottom:18px}
+ .wbChoices{margin:18px 0}
+ .wbApp header h1{font-size:18px;white-space:normal;flex:1}
+ .wbApp header{gap:7px}
+ .wbApp header .primary{font-size:12px;padding:9px}
+ .wbBar,.wbLead{gap:8px;padding:12px}
+}
+.wbStart>.imRoot{width:100%}
+.wbStart .wbSamples summary{list-style-position:inside}
+.wbApp .wbRow small{min-width:64px;text-align:right}
+.wbStart .imLine h2{white-space:normal}
+.wbApp .wbBar select{cursor:pointer}

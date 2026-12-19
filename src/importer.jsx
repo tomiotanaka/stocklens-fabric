@@ -1,3 +1,5 @@
+import {overview} from './workbook'
+import {Frame,Overview,Welcome,alias} from './workspace'
 import {reconcile as reviewLedger} from './reconcile'
 import { ReviewPanel } from './reviewPanel'
 import { reviewRows, queue, states } from './reviews'
@@ -42,7 +44,7 @@ function load() {
 function sampleKit() {
   const files = {}
   const steps = ['StockLens  |  6業種の架空帳票', '',
-    '「Excel・CSV取込」で同じ番号の inventory.csv（棚卸し）、ledger.csv（伝票）の順に1つずつ開きます。',
+    '「自社データを取り込む」で同じ番号の inventory.csv（棚卸し）、ledger.csv（伝票）の順に1つずつ開きます。',
     '変換結果と不足の符号を確認してから取り込み、「伝票照合」で下記の結果と比較します。',
     '小売だけは「差異数量（不足はプラス）」を選択。次の業種に進む前にデータをクリアします。', '']
   scenarios.forEach((s, i) => {
@@ -107,7 +109,7 @@ function Select({ label, options, value, onChange }) {
     </label>
   )
 }
-function Mapping({ book, data, cancel, commit, profiles, store }) {
+function Mapping({ keep, book, data, cancel, commit, profiles, store }) {
   const [sheet, setSheet] = useState(0)
   const content = useMemo(() => {
     try {
@@ -138,7 +140,7 @@ function Mapping({ book, data, cancel, commit, profiles, store }) {
       {content.error ? (
         <p role="alert">{content.error}</p>
       ) : (
-        <Header key={sheet} rows={content.rows} {...{ book, data, commit, profiles, store }} />
+        <Header key={sheet} rows={content.rows} {...{ keep, book, data, commit, profiles, store }} />
       )}
     </section>
   )
@@ -190,7 +192,7 @@ function Quality({ batch, method }) {
     </div>
   )
 }
-function Config({ rows, idx, headers, book, data, commit, profiles, store }) {
+function Config({ keep, rows, idx, headers, book, data, commit, profiles, store }) {
   const matching = profiles.filter((p) => p.signature === profileKey(headers))
   const initial = matching.length === 1 ? matching[0] : null
   const [cfg, set] = useState(() => ({ ...detect(headers), ...initial }))
@@ -247,7 +249,8 @@ function Config({ rows, idx, headers, book, data, commit, profiles, store }) {
           throw Error('未使用の設定名を入力してください。')
         store([...profiles, savedConfig(cfg, headers, name.trim())])
       }
-      commit(next, batch)
+      if(exists&&!append&&!window.confirm('この種類の過去月を含む全件を置き換え、原票の判定をリセットします。続けますか？'))return
+      commit(next, batch,exists&&!append)
     } catch (e) {
       alert(e.message)
     }
@@ -403,7 +406,7 @@ function Config({ rows, idx, headers, book, data, commit, profiles, store }) {
             {role === 'inventory' && <Quality batch={batch} method={cfg.method} />}
             <Grid rows={tableRows({ ...batch, table: new Map(Array.from(batch.table).slice(0, 5)) })} />
           </div>
-          <p>ここで取り込んでもFabricには送信されません。再読み込みで明細は消えます。</p>
+          <p>Fabricには自動送信されません。{batch.source==='local'&&keep?'確定すると、このブラウザに明細と判定が保存されます。':'この画面でのみ利用します。'}</p>
           {mixed.length > 0 && (
             <label className="imCheck imWarn">
               <input type="checkbox" checked={acceptedPrice} onChange={(e) => allowPrice(e.target.checked)} />
@@ -462,7 +465,7 @@ function Config({ rows, idx, headers, book, data, commit, profiles, store }) {
   )
 }
 const fmt = (n) => (n == null ? '—' : n.toLocaleString('ja-JP') + '円')
-function Results({ data, guided, marks, update, company }) {
+function Results({ data, guided, marks, update, company, page, go, keep }) {
   const [months, sites] = useMemo(() => {
     const rows = Array.from(data.inventory.values())
     return [
@@ -471,10 +474,14 @@ function Results({ data, guided, marks, update, company }) {
     ]
   }, [data])
   const [month, setMonth] = useState(months[0]),
-    [site, setSite] = useState(''),
-    [tab, view] = useState(guided ? 'docs' : 'items'),
+    [selectedSite, setSite] = useState(''),
+    [localTab, localView] = useState(guided ? 'docs' : 'items'),
     [term, search] = useState(''),
     [limit, more] = useState(30)
+  const tab = page || localTab, view = page ? go : localView
+  const globalPage=['top','branches','follow','fabric'].includes(page)
+  const site=globalPage?'':selectedSite
+  const summary = useMemo(()=>overview(data,month,site),[data,month,site])
   const r = useMemo(() => evaluate(data, month, site), [data, month, site])
   const all = useMemo(() => reviewRows([company,data.source], month, reviewLedger(data,month,'',true)), [data, month, company])
   const rows = useMemo(() => site ? all.filter(d=>d.row[4]===site || d.row[7]===site) : all,[all,site])
@@ -493,6 +500,12 @@ function Results({ data, guided, marks, update, company }) {
   },[r,rows,marks])
   const report = useMemo(
     () => ({
+      branches:['営業所別分析',['営業所','取込行数','差異件数','商品数（差異あり）','差引額','絶対差異額'],
+        summary.offices.map(x=>[x.key,x.rows,x.differences,x.skus.size,x.missing?'—':x.net,x.missing?'—':x.gross]),
+        '対象月の全営業所を差異件数順に表示します。'],
+      products:['商品別分析',['商品コード','商品名','取込行数','差異件数','営業所数（差異あり）','差引額','絶対差異額'],
+        summary.products.map(x=>[x.key,x.name,x.rows,x.differences,x.sites.size,x.missing?'—':x.net,x.missing?'—':x.gross]),
+        '選択した範囲を商品ごとにまとめました。差異がゼロの品目も含みます。'],
       items: [
         '差異明細',
         ['営業所', '商品コード', '商品名', '差異数量', '差異金額', '単位', '訂正前の絶対額', '確認事項'],
@@ -549,9 +562,10 @@ function Results({ data, guided, marks, update, company }) {
         '残差は棚卸し差異から同じ月・拠点・商品の未計上合計を引いた数量です。移動は両側を確認します。複数伝票の合計は各行に再掲しています。重複集計せず、原票で確認してください。',
       ],
     }),
-    [r, site, reviewed],
+    [r, site, reviewed,summary],
   )
-  const [label, head, values, note] = report[tab]
+  const [label, head, values, note] = report[tab] || report.items
+  React.useEffect(()=>{reset()},[tab])
   const matches = useMemo(
     () =>
       term
@@ -568,9 +582,9 @@ function Results({ data, guided, marks, update, company }) {
   return (
     <section className="imStack">
       <div className="imLine">
-        <h2>取り込んだデータの分析</h2>
+        <h2>{page?'集計範囲':'取り込んだデータの分析'}</h2>
         <div className="imActions">
-          <Select
+          {page==='follow'?<b>全期間・全営業所</b>:<Select
             label="表示月"
             value={month}
             options={months.map((x) => [x, x])}
@@ -578,8 +592,8 @@ function Results({ data, guided, marks, update, company }) {
               setMonth(v)
               reset()
             }}
-          />
-          <Select
+          />}
+          {!globalPage&&<Select
             label="対象の営業所"
             value={site}
             options={[['', '全営業所'], ...sites.map((x) => [x, x])]}
@@ -587,11 +601,13 @@ function Results({ data, guided, marks, update, company }) {
               setSite(v)
               reset()
             }}
-          />
+          />}
         </div>
       </div>
-      <FabricCheck data={data} month={month} />
-      {r.corrected > 0 && (
+      {page==='fabric'&&<p>保存した明細から照合データを作ります。基幹システムやFabricへの自動書き込みはありません。</p>}
+      {(!page||page==='fabric')&&<FabricCheck key={month} data={data} month={month} />}
+      {page==='fabric'&&<p>上の照合は表示月の全営業所です。下の月次表には保存した全期間の棚卸し・伝票・判定を使います。</p>}
+      {page!=='follow'&&r.corrected > 0 && (
         <div className="imNotice">
           <strong>
             訂正合算 {r.corrected}組　{r.mixedPrices > 0 ? '単価要確認 ' + r.mixedPrices + '組' : ''}
@@ -602,22 +618,25 @@ function Results({ data, guided, marks, update, company }) {
           </p>
         </div>
       )}
-      <div className="imKPIs">
+      {page!=='follow'&&<div className="imKPIs">
         {[
           ['差異のある明細', r.current.length.toLocaleString() + '件'],
-          ['差引額', fmt(r.net)],
-          ['絶対差異額', fmt(r.gross)],
-          ['相殺で見えない額', fmt(r.hidden)],
+          ['差引額', !r.current.length&&summary.offices.length?'0円':fmt(r.net)],
+          ['絶対差異額', !r.current.length&&summary.offices.length?'0円':fmt(r.gross)],
+          ['相殺で見えない額', !r.current.length&&summary.offices.length?'0円':fmt(r.hidden)],
         ].map(([title, value]) => (
           <div className="panel" key={title}>
             {title}
             <strong>{value}</strong>
           </div>
         ))}
-      </div>
-      <div className="panel imStack">
-        <div className="imTabs">
-          {Object.keys(report).map((id) => (
+      </div>}
+      {(page==='home'||page==='history')&&<Overview {...{summary,month,site,go,download}} history={page==='history'} count={data.ledger.size} select={value=>{setMonth(value);go('items')}}/>}
+      {page==='next'&&r.months<3&&<p>3か月分の棚卸しがそろうと、差異の発生履歴から候補を計算します。伝票ベースの順番は「月次フォロー」を開いてください。</p>}
+      {(page==='follow'||page==='fabric')&&(data.ledger.size?<Flex {...{data,marks,company,update}}/>:<div className="panel imStack"><h2>伝票を追加して点検順を作る</h2><p>棚卸しと同じ月の伝票番号・種別・商品・営業所・実績・計上の列を用意します。</p><button className="primary" onClick={()=>go('upload')}>伝票を取り込む</button></div>)}
+      {(!page||report[tab])&&<div className="panel imStack">
+        {!page&&<div className="imTabs">
+          {Object.keys(report).filter(id=>!page||!['branches','products'].includes(id)).map((id) => (
             <button
               key={id}
               aria-pressed={tab === id}
@@ -629,7 +648,7 @@ function Results({ data, guided, marks, update, company }) {
               {report[id][0]}
             </button>
           ))}
-        </div>
+        </div>}
         <p>{note}</p>
         <div className="imLine">
           <input
@@ -695,31 +714,50 @@ function Results({ data, guided, marks, update, company }) {
                 : '該当する明細がありません。対象月と営業所を確認してください。'}
           </p>
         )}
-        {tab === 'docs' && <ReviewPanel key={month+site} {...{all,rows,marks,update,month,follow}}/>}
+        {tab === 'docs' && <ReviewPanel key={month+site} {...{all,rows,marks,update,month,follow,keep}}/>}
         {matches.length > limit && (
           <button className="link" onClick={() => more(limit + 50)}>
             続きを表示
           </button>
         )}
-      </div>
+      </div>}
     </section>
   )
 }
-export function Importer() {
-  const monthly=location.hash==='#monthly'
-  const [data, setData] = useState(()=>monthly?sampleData():emptyData()),
+export function Importer({seed,save,names,status,openCompany}) {
+  const monthly=seed.monthly
+  const [page,setPage]=useState(location.hash==='#import'?'upload':'home')
+  const [started,start]=useState(Boolean(monthly||seed.data||seed.instance>1||location.hash==='#import'||names.length))
+  const [keep,persist]=useState(!seed.disabled)
+  const [data, setData] = useState(()=>seed.data||(monthly?sampleData():emptyData())),
     [book, setBook] = useState(null),
     [allProfiles, setProfiles] = useState(load)
-  const [marks, update] = useState(new Map())
-  const [company, selectCompany] = useState('')
-  const [adding, createCompany] = useState(false)
+  const [marks, setMarks] = useState(()=>seed.marks||new Map())
+  const [company, selectCompany] = useState(seed.company)
+  const local=data.source==='local'
+  const workspace=local && data.inventory.size>0
+  function go(id){
+    confirm(false);warn('');tell('')
+    setPage(id);window.scrollTo(0,0)
+  }
+  async function applyMarks(next){
+    if(local&&keep&&!await save(company,{data,marks:next}))return
+    setMarks(next)
+  }
+  function update(next){void applyMarks(next);return local&&keep?'保存結果は画面上部で確認できます。':undefined}
+  function changeCompany(v){
+    if(v===':new:'){openCompany(undefined,true,true);return}
+    openCompany(v)
+  }
+  const [adding, createCompany] = useState(Boolean(seed.adding))
   const [draft, rename] = useState('')
   const [guided, guide] = useState(monthly)
-  const companies = Array.from(new Set(allProfiles.map((p) => p.company).filter(Boolean)))
+  const companies = Array.from(new Set([...names,...allProfiles.map((p) => p.company)].filter(Boolean)))
   if (company && !companies.includes(company)) companies.push(company)
   const profiles = allProfiles.filter((p) => (p.company || '') === company)
   function switchTo(value) {
-    update(new Map())
+    if(names.includes(value))return openCompany(value)
+    setMarks(new Map())
     setData(emptyData())
     selectCompany(value)
     createCompany(false)
@@ -731,6 +769,7 @@ export function Importer() {
     expand(false)
   }
   function tutorial(scenario) {
+    createCompany(false)
     let next = emptyData()
     try {
       for (const k of ['inventory', 'ledger']) {
@@ -772,6 +811,7 @@ export function Importer() {
     }
   }
   async function open(title, parse) {
+    if(adding){warn('仮名を入力して「この会社で開始」を押すか、会社の追加を閉じてください。');return}
     setBusy(true)
     warn('')
     tell('')
@@ -786,7 +826,17 @@ export function Importer() {
       setBusy(false)
     }
   }
-  function commit(next, batch) {
+  async function commit(next,batch,replaced) {
+    if(next.source==='local'&&keep&&!local&&names.includes(company)){
+      window.alert('この会社には保存済みの明細があります。履歴を開いてから追加するか、別の会社を選んでください。');setBook(null);return
+    }
+    const valid=replaced?new Map():marks
+    if(next.source==='local'&&keep&&!await save(company,{data:next,marks:valid}))return
+    if(next.source==='local'){
+      history.replaceState(null,'',location.pathname+location.search)
+      setPage('home')
+    }
+    setMarks(valid)
     guide(false)
     rev((n) => n + 1)
     setData(next)
@@ -801,19 +851,26 @@ export function Importer() {
     }
     if (f && !busy) open(f.name, () => readBook(f))
   }
-  return (
+  if(!started)return <Welcome start={()=>start(true)}/>
+  const form=(
     <div className="imRoot imStack">
       <div className="imSafe">
         <ShieldCheck size={20} />
         {data.source === 'example'
           ? '見本を分析中。ファイルを使う前にデータをクリアしてください。'
-          : server
-            ? '通常は端末内で集計します。Fabric照合で明示的に指定した場合のみ数値を送信します。再読み込みで明細は消えます。'
-            : '端末内だけで集計します。Fabricや外部AIには送信しません。ページの再読み込み・終了で明細は消えます。'}
+          : <span>{server?'Fabricへの送信は手動です。':'集計は端末内で行います。'}{keep?'同じブラウザに自動保存。共用端末では保存をオフにしてください。':'この画面のみ。再読み込みで明細と判定は消えます。'}</span>}
       </div>
-      {!!data.inventory.size && !!data.ledger.size && !book && <Flex key={version} {...{data,marks,company,update}}/>}
+      {!filled&&!book&&<section className="panel imStack">
+        <h2>1. 帳票を準備する</h2>
+        <p>まず月・営業所・商品コード・差異数量が入った棚卸し表を選びます。商品マスターを使う場合は先に取り込み、伝票は後から追加できます。</p>
+        <label className="imCheck"><input type="checkbox" checked={keep} disabled={seed.disabled} onChange={e=>persist(e.target.checked)}/>このブラウザに毎月の明細と判定を自動保存する</label>
+        <p>保存先はこの端末のブラウザです。同じ利用者プロファイルの人は閲覧できます。元の帳票は別途保管してください。サイトデータの削除で履歴は消えます。</p>
+        {names.length>0&&<div className="imActions">保存した履歴を開く {names.map(n=><button key={n} className="secondary" onClick={()=>openCompany(n)}>{alias(n)}</button>)}</div>}
+      </section>}
+      {!local && !!data.inventory.size && !!data.ledger.size && !book && <Flex key={version} {...{data,marks,company,update}}/>}
       {!filled && !book && (
         <section className="panel imStack">
+          <details className="wbSamples"><summary>見本で試す・6業種のCSVを入手する</summary>
           <div className="imLine">
             <div>
               <h2>初めての方へ</h2>
@@ -842,12 +899,12 @@ export function Importer() {
             </ol>
             <button className="secondary" onClick={sampleKit}><Download size={16} />6業種のCSVを保存</button>
             <p>架空の棚卸しと伝票を各6組、手順付きで保存します。明細の共有・同期はありません。</p>
-          </details>
+          </details></details>
           <div className="imActions">
             <Select
               label="会社別の列設定"
               value={company}
-              options={[['', '共通（指定なし）'], ...companies.map((v) => [v, v])]}
+              options={[['', names.includes('')?'自社データ（保存済み）':'共通（指定なし）'], ...companies.map((v) => [v, v])]}
               onChange={switchTo}
             />
             <button className="link" disabled={busy} onClick={() => createCompany(!adding)}>
@@ -864,7 +921,7 @@ export function Importer() {
                 />
                 <button
                   className="secondary"
-                  disabled={!draft.trim() || companies.includes(draft.trim())}
+                  disabled={!draft.trim() || ['自社データ',':new:'].includes(draft.trim()) || companies.includes(draft.trim())}
                   onClick={() => switchTo(draft.trim())}
                 >
                   この会社で開始
@@ -873,19 +930,20 @@ export function Importer() {
             )}
           </div>
           <p>
-            仮名は列設定を保存したときにこのブラウザに残ります。実際の社名は不要です。同じ見出しでも会社ごとに計算方法を変えられます。
+            会社ごとに履歴と列設定を分けます。仮名で登録してください。同じ見出しでも会社ごとに計算方法を変えられます。
           </p>
         </section>
       )}
       {(book || filled) && (
         <p>
-          <b>会社別の列設定　{company || '共通（指定なし）'}</b>　切替時は先に取込データをクリアしてください。
+          <b>会社別の列設定　{company || '共通（指定なし）'}</b>　{local&&keep?status:""}
         </p>
       )}
       {book ? (
-        <Mapping {...{ book, data, commit, profiles, store }} cancel={() => setBook(null)} />
+        <Mapping {...{ book, data, commit, profiles, store, keep }} cancel={() => setBook(null)} />
       ) : (
         <>
+          {local&&filled&&<p className="imNotice">前月までの履歴を残すには「追加する」を選びます。同じ月・同じ営業所・同じ商品の棚卸し行が重複すると取り込みを止めます。</p>}
           {filled && (
             <div className="imLine">
               <div className="imActions">
@@ -897,11 +955,14 @@ export function Importer() {
               </div>
               {clear ? (
                 <div className="imActions">
+                  <b>{local&&keep?alias(company)+'の全期間の保存明細・判定を削除します。':'この画面の内容を消去します。'}</b>
                   <button
                     className="secondary"
-                    onClick={() => {
+                    onClick={async () => {
+                      if(local&&keep&&!await save(company,null))return
+                      history.replaceState(null,'',location.pathname+location.search)
                       guide(false)
-                      update(new Map())
+                      setMarks(new Map())
                       setData(emptyData())
                       confirm(false)
                       tell('取り込んだデータを消去しました。')
@@ -933,7 +994,7 @@ export function Importer() {
             >
               <FileSpreadsheet size={34} />
               <div>
-                <h2>{filled ? '帳票を追加・差し替え' : 'Excel・CSVから棚卸し差異を分析'}</h2>
+                <h2>{filled ? '帳票を追加・差し替え' : '2. ファイルを選ぶか、表を貼り付ける'}</h2>
                 <p>.xlsx / CSV / TSV　1回5 MB・5万行まで。ここに1ファイルをドロップできます。</p>
               </div>
               <input
@@ -996,7 +1057,7 @@ export function Importer() {
             {error && <p role="alert">{error}</p>}
             {message && <p role="status">{message}</p>}
           </section>
-          {data.inventory.size > 0 ? (
+          {workspace?null:data.inventory.size > 0 ? (
             <Results {...{marks,update,company}} key={version} data={data} guided={guided} />
           ) : (
             <div className="imSteps">
@@ -1026,7 +1087,7 @@ export function Importer() {
             <summary>入力ルールと見本ファイル</summary>
             <p>
               明細は1回5万行・100列・50万セル、Excelは対象XML展開後24
-              MBまでです。取り込んだデータはこの画面だけで使用します。メニューのほかの分析画面は架空データ用です。同じ会社の帳票だけを追加してください。会社を切り替える前にデータをクリアしてください。
+              MBまでです。同じ会社の帳票だけを追加してください。毎月「追加する」で確定すると、過去月の明細を残して集計できます。
             </p>
             <p>
               先頭30行以内に見出しがある明細表を使います。小計・結合セルを除き、計算式は値に変換し、コードは文字列で用意します。営業所と商品は同じ表記で統一してください。Excelでは非表示の行も含めます。月次履歴は種類ごとに合計10万件までです。
@@ -1073,4 +1134,16 @@ export function Importer() {
       )}
     </div>
   )
+
+  if(!workspace)return <div className="wbStart imStack">
+    <div><div className="wbLogo">Stock<span>Lens</span></div><a href="#demo">300万明細デモ</a>
+      {data.source==='example'&&<a href="#import">自社データに戻る</a>}</div>
+    {form}
+  </div>
+  return <Frame {...{page,go,company,names,status}} locked={!!book||busy} openCompany={changeCompany} saved={keep}>
+    {page==='upload'?form:<div className="imRoot imStack">
+      {message&&<p role="status">{message}</p>}
+      <Results key={version} {...{data,marks,update,company,page,go,keep}}/>
+    </div>}
+  </Frame>
 }
