@@ -181,7 +181,7 @@ export function Verdict({ d, mark, save }) {
 export function ReviewPanel({ all, rows, marks, update, month, demo = false, follow, keep }) {
   const [pick, select] = useState(''),
     [msg, tell] = useState('')
-  const d = rows.find((x) => x.key === pick) ?? rows.find((x) => x.signal === '両端・単独') ?? rows[0]
+  const d = rows.find((x) => x.key === pick) ?? (demo ? rows.find((x) => x.signal === '両端・単独') : null) ?? rows[0]
   if (!d) return null
   const r = d.row,
     done = all.filter((x) => marks.has(x.key))
@@ -246,7 +246,7 @@ export function ReviewPanel({ all, rows, marks, update, month, demo = false, fol
         {r[7] && <span>{side(7)}</span>}
       </div>
       <p>
-        {!demo && needsReceipt(r) ? '出庫側の合計は一致。入庫先の棚卸し明細と受領記録を確認してください。移動や計上漏れは未確定です。' : d.signal === '両端・単独'
+        {d.signal === '売上の再確認' ? '実績と計上は一致しています。注文書と出荷記録で、数量と荷姿を確認してください。' : !demo && needsReceipt(r) ? '出庫側の合計は一致。入庫先の棚卸し明細と受領記録を確認してください。移動や計上漏れは未確定です。' : d.signal === '両端・単独'
           ? '出庫・入庫の未計上が各1枚。両拠点の受領記録と取消の有無を確認してください。'
           : '数量だけで判断せず、元の伝票・実績・締め時刻を確認してください。'}
       </p>

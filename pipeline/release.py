@@ -59,7 +59,7 @@ assert not any(s in html for s in ('/connect-storage','/api/review-blob','/api/r
 assert '福岡と大阪の同時更新を試す' in html
 tmp=out/'source.tmp'
 with zipfile.ZipFile(tmp,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
-    for name in files+['docs/REPRODUCE.md']:
+    for name in files+['src/signals.jsx','src/signals.css','src/docPriority.js','docPriority.test.js']+['docs/REPRODUCE.md']:
         raw=(root/name).read_bytes()
         check(name,raw)
         z.writestr('StockLens/'+name,raw)

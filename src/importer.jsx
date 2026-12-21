@@ -1,3 +1,5 @@
+import {rankDocuments} from './docPriority.js'
+import {Signals} from './signals.jsx'
 import { Intake, Availability } from './intake.jsx'
 import { exampleSheet, settings } from './intake.js'
 import {overview} from './workbook'
@@ -343,7 +345,7 @@ function Config({ keep, rows, idx, headers, book, data, commit, profiles, store 
                   value={cfg.base}
                   options={[
                     ['個', 'バラ（個・袋など）'],
-                    ['ケース', 'ケース'],
+                    ['pk','パック（pk）'], ['ボール','ボール'], ['ケース', 'ケース'],
                     ...['kg', 'g', 'L', 'mL', 'm'].map((v) => [v, v]),
                   ]}
                   onChange={(v) => change({ base: v })}
@@ -379,7 +381,7 @@ function Config({ keep, rows, idx, headers, book, data, commit, profiles, store 
         </label>
       )}
       {role === 'ledger' && (
-        <p>売上・仕入・返品・移動に対応。移動では営業所に移動元を割り当て、移動先の列も選んでください。</p>
+        <p>売上には出荷日・得意先コード・得意先名を追加できます。過去比較にはコードを使います。1ケース24pk、1ボール6pkなら入数は24と6。実績単位と計上単位を分けるか、共通の単位を指定します。自動保存時はこのブラウザに残ります。移動では営業所に移動元を割り当て、移動先の列も選んでください。</p>
       )}
       {exists && (
         <Select
@@ -409,7 +411,7 @@ function Config({ keep, rows, idx, headers, book, data, commit, profiles, store 
               変換結果　{batch.count.toLocaleString()}行 → {batch.table.size.toLocaleString()}件
             </h3>
             <p>
-              先頭5件を表示。ケースは個数に換算します。{batch.duplicates > 0 && '訂正行を合算しました。'}
+              先頭5件を表示。ケース・ボールはバラ数に換算します。{batch.duplicates > 0 && '訂正行を合算しました。'}
               {exists && !append && '同じ種類の既存データはすべて置き換わります。'}
             </p>
             {role === 'inventory' && <Quality batch={batch} method={cfg.method} />}
@@ -494,11 +496,13 @@ function Results({ data, guided, marks, update, company, page, go, keep }) {
   const summary = useMemo(()=>overview(data,month,site),[data,month,site])
   const r = useMemo(() => evaluate(data, month, site), [data, month, site])
   const detailed = useMemo(()=>reviewLedger(data,month,'',true),[data,month])
-  const all = useMemo(() => reviewRows([company,data.source],month,detailed),[detailed,month,company])
-  const visibleDocs=useMemo(()=>site?detailed.filter(row=>row[4]===site||row[7]===site):detailed,[detailed,site])
-  const missingDocs=useMemo(()=>visibleDocs.filter(needsReceipt),[visibleDocs])
+  const ranking = useMemo(()=>rankDocuments(data,month,detailed,company,marks),[data,month,detailed,company,marks])
+  const {all} = ranking
+  const ordered = useMemo(()=>site?ranking.items.filter(({row})=>row[4]===site||row[7]===site):ranking.items,[ranking,site])
+  const missingDocs=useMemo(()=>ordered.filter(x=>needsReceipt(x.row)),[ordered])
   const missingOnly=tab==='docs'&&onlyMissing&&missingDocs.length>0
-  const rows = useMemo(() => site ? all.filter(d=>d.row[4]===site || d.row[7]===site) : all,[all,site])
+  const visibleDocs=missingOnly?missingDocs:ordered
+  const rows = useMemo(()=>ordered.flatMap(x=>x.doc?[x.doc]:[]),[ordered])
   function follow(d) {
     const [y,m] = month.split('-').map(Number)
     const next = new Date(Date.UTC(y,m,1)).toISOString().slice(0,7)
@@ -572,7 +576,7 @@ function Results({ data, guided, marks, update, company, page, go, keep }) {
           '移動先の残差',
           '単位',
         ],
-        (missingOnly?missingDocs:visibleDocs).map(row=>needsReceipt(row)
+        visibleDocs.map(({row})=>needsReceipt(row)
           ? ['追加確認（入庫明細なし）',...row.slice(1,15)] : row.slice(0,15)),
         '残差は棚卸し差異から同じ月・拠点・商品の未計上合計を引いた数量です。移動は両側を確認します。複数伝票の合計は各行に再掲しています。重複集計せず、原票で確認してください。',
       ],
@@ -581,15 +585,21 @@ function Results({ data, guided, marks, update, company, page, go, keep }) {
   )
   const [label, head, values, note] = report[tab] || report.items
   React.useEffect(()=>{reset()},[tab,month,site,data])
+  const parties = useMemo(()=>new Map(tab==='docs'?values.map((row,i)=>[row,visibleDocs[i]]):[]),[values,visibleDocs,tab])
   const matches = useMemo(
     () =>
       term
         ? values.filter((row) =>
-            row.join(' ').normalize('NFKC').toLowerCase().includes(term.normalize('NFKC').toLowerCase()),
+            [...row,parties.get(row)?.customer,parties.get(row)?.when,parties.get(row)?.product].join(' ').normalize('NFKC').toLowerCase().includes(term.normalize('NFKC').toLowerCase()),
           )
         : values,
-    [term, values],
+    [term, values, parties],
   )
+  const signals = useMemo(()=>{
+    if(tab!=='docs')return []
+    const selected=new Set(matches)
+    return visibleDocs.filter((x,i)=>x.doc && selected.has(values[i]))
+  },[tab,visibleDocs,values,matches])
   const reset = () => {
     more(30)
     filterMissing(false)
@@ -676,7 +686,7 @@ function Results({ data, guided, marks, update, company, page, go, keep }) {
           <input
             aria-label="分析結果を検索"
             type="search"
-            placeholder="商品・拠点・伝票で絞り込む"
+            placeholder={tab==='docs'?'得意先・日付・商品・伝票で検索':'商品・拠点・伝票で絞り込む'}
             value={term}
             onChange={(e) => {
               search(e.target.value)
@@ -700,6 +710,7 @@ function Results({ data, guided, marks, update, company, page, go, keep }) {
             CSV保存（{matches.length}件）
           </button>
         </div>
+        {tab==='docs'&&!!matches.length&&<Signals key={JSON.stringify(['rank',month,site,term,missingOnly])} items={signals}/>}
         {matches.length ? (
           <>
             {tab === 'docs' && (
@@ -736,7 +747,7 @@ function Results({ data, guided, marks, update, company, page, go, keep }) {
                 : '該当する明細がありません。対象月と営業所を確認してください。'}
           </p>
         )}
-        {tab === 'docs' && <ReviewPanel key={month+site+missingOnly} {...{all,marks,update,month,follow,keep}} rows={missingOnly?rows.filter(d=>needsReceipt(d.row)):rows}/>}
+        {tab === 'docs' && <ReviewPanel key={JSON.stringify(['review',month,site,term,missingOnly])} {...{all,marks,update,month,follow,keep}} rows={signals.map(x=>x.doc)}/>}
         {matches.length > limit && (
           <button className="link" onClick={() => more(limit + 50)}>
             続きを表示
@@ -1073,7 +1084,7 @@ export function Importer({seed,save,names,status,openCompany}) {
               先頭30行以内に見出しがある明細表を使います。小計・結合セルを除き、計算式は値に変換し、コードは文字列で用意します。営業所と商品は同じ表記で統一してください。Excelでは非表示の行も含めます。月次履歴は種類ごとに合計10万件までです。
             </p>
             <p>
-              個数・ケース・差異金額は整数です。kg・g・L・mL・mと単価は小数第3位まで。商品ごとに単位を統一してください。移動の照合には両拠点の棚卸し明細が必要です。差異がない月も履歴に含めるには数量0の行を残してください。
+              個数・ケース・ボール・差異金額は整数です。kg・g・L・mL・mと単価は小数第3位まで。商品ごとに単位を統一してください。移動の照合には両拠点の棚卸し明細が必要です。差異がない月も履歴に含めるには数量0の行を残してください。
             </p>
             <div className="imActions">
               {Object.entries(exampleLabels).map(([k, l]) => (

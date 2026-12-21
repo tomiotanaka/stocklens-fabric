@@ -92,7 +92,8 @@ function App(){
  </Modal>}
  </div>
 }
+import {SignalExample} from './signals.jsx'
 const container=document.getElementById('root')
 window.addEventListener('hashchange',()=>location.reload())
 const demo=['#demo','#morning','#priority','#rebuild'].includes(location.hash)
-ready.then(()=>createRoot(container).render(location.hash==='#field'?<Field/>:location.hash==='#proof'?<Proof/>:location.hash==='#study'?<div className="cy slSolo"><Study/></div>:demo?<App/>:<Workspace Importer={Importer}/>)).catch(()=>{container.textContent='集計データを読み込めませんでした。最新版のChromeまたはSafariで開いてください。'})
+ready.then(()=>createRoot(container).render(location.hash==='#signals'?<SignalExample/>:location.hash==='#field'?<Field/>:location.hash==='#proof'?<Proof/>:location.hash==='#study'?<div className="cy slSolo"><Study/></div>:demo?<App/>:<Workspace Importer={Importer}/>)).catch(()=>{container.textContent='集計データを読み込めませんでした。最新版のChromeまたはSafariで開いてください。'})

@@ -1,0 +1,29 @@
+.slTrial{max-width:850px;margin:auto;padding:30px 18px 60px;color:#172f40;line-height:1.65}
+.slTrial h1{font-size:clamp(24px,4vw,34px);margin:2px 0 8px}
+.slTrial a,.slSignals a{color:#006959;font-weight:650}
+.slCaption{font-size:13px;letter-spacing:.07em;color:#00695a;margin-top:24px;font-weight:700}
+.slSwitch,.slTag,.slSignals header{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.slSwitch{margin:18px 0 12px}
+.slSwitch button{font:inherit;font-size:14px;cursor:pointer;font-weight:700;flex:1 0 40%;padding:10px;background:white;color:#25495b;border:1px solid #aec7cc;border-radius:8px}
+.slSwitch button[aria-pressed=true]{color:white;background:#00695b;border-color:#00695b}
+.slSummary{font-size:14px;font-weight:650;margin-bottom:16px}
+.slSignals{border:1px solid #ccdedf;border-radius:14px;padding:clamp(12px,2vw,21px);background:white;color:#253e4b;font-size:14px;line-height:1.65;overflow-wrap:anywhere;min-width:0}
+.slSignals header{justify-content:space-between;background:none;position:static;padding:0;border:0}
+.slSignals header h3{margin:0;font-size:18px;color:#162f40}
+.slSignals p{font-size:14px;line-height:1.65;margin:8px 0;color:#445966}
+.slSignals ol{list-style:none;margin:0;padding:0}
+.slSignals li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;padding:17px 0;border-top:1px solid #deeaeb}
+.slSignalRank{padding:6px 0;text-align:center;font-weight:750;color:#174750;background:#edf4f5;align-self:start;border-radius:9px}
+.slSignals li:first-child .slSignalRank{background:#00695b;color:white}
+.slTag strong{background:#e0f3ee;padding:2px 8px;border-radius:5px;color:#00584a}
+.slWho{font-weight:750;font-size:16px;margin:4px 0}
+.slNext{font-size:13px;color:#006759;margin-top:5px}
+.slCase,.slContext{padding:3px 0;color:#76450a}
+.slSignals details{padding:10px 0;border-top:1px solid #dae6e8}
+.slSignals summary{cursor:pointer;font-weight:650}
+@media(min-width:720px){.slSwitch button{flex-basis:20%}}
+@media(max-width:500px){.slSignals li{grid-template-columns:1fr;gap:5px}.slSignalRank{width:45px;padding:2px}.slTrial{padding:17px 12px 40px}}
+.imLine input[type="search"][aria-label="分析結果を検索"]{width:min(100%,340px);max-width:100%}
+.slTrial .slSummary span{white-space:nowrap;display:inline-block}
+.slSignals .slSignalRank{min-width:44px;line-height:1.5}
+.slSignals .slSignalRank:not(:first-child){background:#edf4f5}

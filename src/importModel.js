@@ -14,7 +14,12 @@ const fields = {
   name: '商品名|品名|商品名称|製品名|名称|品目名|productname|name',
   unit: '単位|数え方|数量単位|unit',
   price: '単価|原価|原単価|在庫単価|評価単価|price',
-  pack: 'ケース入数|入数|入数個|入目|pack|入数個cs|入数個ケース',
+  pack: 'ケース入数|ケース入数pk|ケース入数パック|CS入数|入数|入数個|入目|pack|入数個cs|入数個ケース',
+  ball: 'ボール入数|ボール入数pk|ボール入数パック|内箱入数|ボール入目|BL入数|innerPack',
+  shipped: '出荷日|出庫日|出荷年月日|発送日|shipDate',
+  customerName: '得意先名|お客様名|顧客名|納品先名|取引先名|customerName',
+  doneUnit: '実績単位|出荷単位|実績数量単位|doneUnit',
+  postedUnit: '計上単位|売上単位|計上数量単位|postedUnit',
   amount: '差異金額|差額|過不足金額|差異額|棚卸差額|amount',
   delta:
     '差異数量|過不足数|差異|過不足|差異数|棚卸差異|増減|差引数量|棚卸差異数|差異数量個|差異数個|差数|差引|差|qty|delta|variance',
@@ -25,8 +30,9 @@ const fields = {
   id: '伝票番号|伝票ID|伝票No|docID|伝票コード',
   kind: '種別|伝票区分|区分|伝票種別|kind|type',
   dest: '移動先|相手拠点|入庫拠点|移動先営業所|転送先|dstID',
-  done: '実績数量|実績|実績数|移動数|doneQty',
-  posted: '計上数量|計上|計上数|postedQty',
+  done: '実績数量|実績|実績数|移動数|出荷実績|出荷数量|doneQty',
+  posted: '計上数量|計上|計上数|売上数量|売上計上|売上計上数量|postedQty',
+  customer: '得意先コード|得意先CD|顧客コード|顧客CD|お客様コード|取引先コード|得意先ID|顧客ID|customerId|customerCode|clientId',
 }
 export const labels = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v.split('|')[0]]))
 const norm = (v) =>
@@ -76,34 +82,35 @@ export function headerAt(rows, i) {
 }
 export function detect(headers) {
   const map = matchHeader(headers)
+  if (!map.month && map.shipped) { map.month=map.shipped; delete map.shipped }
   const method = map.actual && map.book ? 'stock' : map.plus && map.minus ? 'split' : 'signed'
   const role =
     map.id && map.done
       ? 'ledger'
-      : !map.month && !map.site && !map.delta && method === 'signed' && (map.name || map.pack || map.price)
+      : !map.month && !map.site && !map.delta && method === 'signed' && (map.name || map.pack || map.ball || map.price)
         ? 'catalog'
         : 'inventory'
   return { map, method, role, moneySign: 'linked', base: '個', month: '', site: '', sum: false }
 }
 export function columns({ role, method }) {
   const q = { stock: ['actual', 'book'], split: ['plus', 'minus'], signed: ['delta'], reverse: ['delta'] }
-  if (role === 'catalog') return [['sku'], ['name', 'pack', 'price']]
+  if (role === 'catalog') return [['sku'], ['name', 'pack', 'ball', 'price']]
   if (role === 'ledger')
     return [
       ['month', 'site', 'sku', 'id', 'kind', 'done', 'posted'],
-      ['dest', 'unit', 'pack'],
+      ['dest', 'unit', 'pack', 'ball', 'customer', 'customerName', 'shipped', 'doneUnit', 'postedUnit'],
     ]
   return [
     ['month', 'site', 'sku', ...q[method]],
-    ['name', 'unit', 'pack', 'price', 'amount'],
+    ['name', 'unit', 'pack', 'ball', 'price', 'amount'],
   ]
 }
-function monthOf(raw, ctx) {
+function monthOf(raw, ctx, detail=false) {
   const v = raw.normalize('NFKC')
   if (ctx.excel && /^\d{5}(\.\d+)?$/.test(v)) {
     return new Date((Math.floor(Number(v)) - (ctx.epoch1904 ? 24107 : 25569)) * 86400000)
       .toISOString()
-      .slice(0, 7)
+      .slice(0, detail ? 10 : 7)
   }
   const p = v.match(/^(\d{4})(?:[-/.年](\d{1,2})(?:月|[-/.月](\d{1,2})日?)?|(\d{2})(\d{2})?)$/)
   const m = p && +(p[2] || p[4]),
@@ -112,7 +119,12 @@ function monthOf(raw, ctx) {
     m >= 1 && m <= 12 && +p[1] >= 1900 && d >= 1 && d <= new Date(Date.UTC(+p[1], m, 0)).getUTCDate(),
     '年月を確認してください（例 2026-08）',
   )
-  return p[1] + '-' + String(m).padStart(2, '0')
+  const month=p[1] + '-' + String(m).padStart(2, '0')
+  if(detail) {
+    must(p[3]||p[5],'出荷日には日まで指定してください')
+    return month+'-'+String(d).padStart(2,'0')
+  }
+  return month
 }
 function integer(raw, field, signed = true) {
   const value = raw.normalize('NFKC').replace(/^[−▲△]/, '-')
@@ -180,7 +192,7 @@ export function convert(rows, index, cfg, ctx, data) {
     used.every((k) => headers.includes(map[k])) && new Set(used.map((k) => map[k])).size === used.length,
     '読み取る列は項目ごとに分けてください',
   )
-  if (role === 'catalog') must(used.length > 1, '商品名・ケース入数・単価のどれかを指定してください')
+  if (role === 'catalog') must(used.length > 1, '商品名・ケース入数・ボール入数・単価のどれかを指定してください')
   must(
     ctx.encoding !== '合成データ' || !data.source || data.source === 'example',
     '見本とファイルは混在できません。先にデータをクリアしてください。',
@@ -190,6 +202,15 @@ export function convert(rows, index, cfg, ctx, data) {
     '見本をクリアしてからファイルを取り込んでください。',
   )
   const positions = Object.fromEntries(used.map((k) => [k, headers.indexOf(map[k])]))
+  const packs = new Map()
+  if (role==='ledger') for (const t of data.inventory.values()) {
+    if(t.pack||t.ball){
+      const sizes=packs.get(t.sku)||{}
+      if(t.pack)sizes.pack=t.pack
+      if(t.ball)sizes.ball=t.ball
+      packs.set(t.sku,sizes)
+    }
+  }
   const table = new Map(),
     issues = []
   let count = 0,
@@ -219,7 +240,10 @@ export function convert(rows, index, cfg, ctx, data) {
         ![sku, get('site'), get('name')].some((v) => summaryPattern.test(v.replace(/\s/g, ''))),
         '小計・合計行を外してください',
       )
-      const pack = get('pack') ? number('pack', false) : ref.pack
+      const pack = get('pack') ? number('pack', false) : ref.pack ?? packs.get(sku)?.pack
+      const ball = get('ball') ? number('ball', false) : ref.ball ?? packs.get(sku)?.ball
+      if (ref.ball && ball) must(ref.ball === ball, '商品マスターとボール入数が異なります')
+      must(ball !== 0 && !(ball && pack && ball>pack), 'ボール入数は1以上、ケース入数以下のバラ数で指定してください')
       if (ref.pack && pack) must(ref.pack === pack, '商品マスターとケース入数が異なります')
       if (ref.name && get('name')) must(ref.name === get('name'), '商品マスターと名称が異なります')
       must(pack !== 0, 'ケース入数は1以上にしてください')
@@ -233,23 +257,35 @@ export function convert(rows, index, cfg, ctx, data) {
       if (role === 'catalog') {
         must(!table.has(sku), '商品コードが重複しています')
         must(name || pack || price != null, '商品情報が空です')
-        table.set(sku, { sku, name, price, priceMilli, pack })
+        table.set(sku, { sku, name, price, priceMilli, pack, ...(ball?{ball}:{}) })
         continue
       }
       const site = code('site'),
         month = monthOf(get('month'), ctx)
-      const rawUnit = (map.unit ? get('unit') : cfg.base).normalize('NFKC').trim().toLowerCase()
-      const box = ['ケース', 'cs', 'case', '箱'].includes(rawUnit)
-      const measured = measuredUnits.get(rawUnit)
-      must(
-        measured || box || ['個', 'バラ', '本', '袋', '枚', '点', 'pc', 'pcs', 'パック'].includes(rawUnit),
-        '単位を確認してください。個・ケース・kg・g・L・mL・m に対応します',
-      )
-      const unit = measured || '個'
-      if (box) must(pack, 'ケースには入数が必要です。列を選ぶか商品マスターを先に取り込んでください')
-      const factor = box ? pack : 1
-      const quantity = (k, signed) => (measured ? milli(get(k), k, signed) : number(k, signed))
+      const shared = map.unit ? get('unit') : cfg.base
+      function spec(v) {
+        const raw=v.normalize('NFKC').trim().toLowerCase()
+        const measured=measuredUnits.get(raw)
+        if(measured)return {unit:measured,factor:1,label:measured}
+        if(['ケース','cs','case','箱'].includes(raw)){
+          must(pack,'ケースには入数が必要です。列を選ぶか商品マスターを先に取り込んでください')
+          return {unit:'個',factor:pack,label:'ケース'}
+        }
+        if(['ボール','ボウル','bl','ball','内箱'].includes(raw)){
+          must(ball,'ボールにはボール入数が必要です。1ボールのバラ数を指定してください')
+          return {unit:'個',factor:ball,label:'ボール'}
+        }
+        must(['個','バラ','本','袋','枚','点','pc','pcs','pk','パック'].includes(raw),'単位を確認してください。個・pk・ボール・ケース・kg・g・L・mL・m に対応します')
+        return {unit:'個',factor:1,label:['pk','パック'].includes(raw)?'pk':'個'}
+      }
+      const outgoing=spec(get('doneUnit')||shared)
+      const {unit,factor}=outgoing
+      const quantity = (k, signed) => (unit!=='個' ? milli(get(k), k, signed) : number(k, signed))
       if (role === 'ledger') {
+        const accounted=spec(get('postedUnit')||shared)
+        must(unit===accounted.unit,'実績と計上の単位を同じ種類にしてください')
+        must(!((get('doneUnit')&&!get('postedUnit'))||(!get('doneUnit')&&get('postedUnit')))||map.unit,'実績単位と計上単位を両方指定するか、共通の単位列を追加してください')
+        const ship=get('shipped')||(['出荷日','出庫日','出荷年月日','発送日','shipdate'].includes(norm(map.month))?get('month'):'')
         const id = code('id'),
           kind = get('kind').replace('在庫移動', '移動').replace('仕入れ', '仕入').replace('売上げ', '売上')
         must(
@@ -268,9 +304,14 @@ export function convert(rows, index, cfg, ctx, data) {
           kind,
           dest,
           unit,
+          ...(kind === '売上' && get('customer') ? {customer: code('customer')} : {}),
+          ...(kind==='売上' && get('customerName')?{customerName:code('customerName')}:{}),
+          ...(kind==='売上' && ship?{shipped:monthOf(ship,ctx,true)}:{}),
+          ...(ball?{ball}:{}),
+          ...(outgoing.label!=='個' || accounted.label!=='個' ? {doneUnit:outgoing.label,postedUnit:accounted.label}:{}),
           done: safe(quantity('done', false) * factor),
           pack,
-          posted: safe(quantity('posted', false) * factor),
+          posted: safe(quantity('posted', false) * accounted.factor),
         })
         continue
       }
@@ -302,6 +343,7 @@ export function convert(rows, index, cfg, ctx, data) {
           : safe((prev?.beforeGross ?? 0) + Math.abs(amount))
       let mixed = prev?.mixed || false
       if (prev) {
+        must(!(prev.ball && ball && prev.ball!==ball) && !(prev.pack && pack && prev.pack!==pack),'訂正行の入数が異なります')
         must(prev.unit === unit, '同じ商品で単位が異なります')
         duplicates++
         must(cfg.sum, '月・営業所・商品が重複。加算できる訂正明細だけ「重複行を合算」を選択してください')
@@ -319,7 +361,8 @@ export function convert(rows, index, cfg, ctx, data) {
         site,
         sku,
         name,
-        pack,
+        pack: pack??prev?.pack,
+        ...((ball||prev?.ball)?{ball:ball||prev.ball}:{}),
         unit,
         priceMilli,
         mixed,
@@ -352,7 +395,7 @@ export function merge(data, batch, append) {
   must(next.size <= 100000, '種類ごとに累計10万件までです')
   const merged = { ...data, [role]: next, source: batch.source }
   const aliases = new Map(),
-    units = new Map(),
+    units = new Map(), balls=new Map(),
     measures = new Map(),
     totals = new Map()
   for (const table of [merged.catalog, merged.inventory, merged.ledger])
@@ -382,6 +425,11 @@ export function merge(data, batch, append) {
         must(!units.has(sku) || units.get(sku) === pack, '同じ商品で入数が異なります。確認してください。')
         units.set(sku, pack)
       }
+      if(item.ball){
+        must(!balls.has(sku)||balls.get(sku)===item.ball,'同じ商品でボール入数が異なります')
+        balls.set(sku,item.ball)
+      }
+      must(!(balls.has(sku)&&units.has(sku)&&balls.get(sku)>units.get(sku)),'ボール入数がケース入数を超えています')
       if (item.kind)
         for (const office of [site, dest].filter(Boolean)) {
           const k = key(month, office, sku)
@@ -412,7 +460,7 @@ export function tableRows(batch) {
     role === 'inventory'
       ? ['month', 'site', 'sku', 'name', 'qty', 'unit', 'amount', 'pack']
       : role === 'catalog'
-        ? ['sku', 'name', 'price', 'pack']
+        ? ['sku', 'name', 'price', 'pack', 'ball']
         : ['id', 'month', 'kind', 'site', 'dest', 'sku', 'done', 'posted', 'unit']
   return [
     cols.map((k) => (k === 'qty' ? '差異数量' : labels[k])),

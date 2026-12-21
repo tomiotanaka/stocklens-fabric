@@ -9,8 +9,8 @@ const icons={inventory:Table2,ledger:ReceiptText,catalog:Package}
 const methodsList=[['signed','差異数量'],['stock','実棚数と帳簿数'],['split','過剰数と不足数']]
 const tips={
   inventory:'月と営業所が全行同じなら後から指定できます。列名や順番は違っても構いません。',
-  ledger:'売上・仕入・返品・移動に対応。移動のときだけ移動先が必須です。実績と計上は同じ単位で入力します。',
-  catalog:'商品コードに加えて、商品名・単価・ケース入数のうち1列以上が必要です。棚卸しと伝票より先に取り込みます。'
+  ledger:'売上・仕入・返品・移動に対応。移動のときだけ移動先が必須です。ケース入数・ボール入数には各1箱に入るバラ数を指定します。出荷日と得意先名は任意です。売上は任意で得意先コードを加えると普段の数量と比べられます。氏名は不要です。',
+  catalog:'商品コードに加えて、商品名・単価・ケース入数・ボール入数のうち1列以上が必要です。棚卸しと伝票より先に取り込みます。'
 }
 function download(role,method){
   const url=URL.createObjectURL(new Blob([exampleWorkbook(role,method)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))

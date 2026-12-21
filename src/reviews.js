@@ -16,15 +16,15 @@ export function confidence(row) {
       ? '一致のみ'
       : '未照合・不一致'
 }
-export function reviewRows(scope, month, rows) {
+export function reviewRows(scope, month, rows, flagged = new Set()) {
   return rows
-    .filter((r) => r[0] !== '計上済み')
+    .filter((r) => r[0] !== '計上済み' || flagged.has(r))
     .map((r) => ({
       key: JSON.stringify([scope, month, ...r]),
       sku: r[3],
       id: r[1],
       row: r,
-      signal: confidence(r),
+      signal: r[0] === '計上済み' ? '売上の再確認' : confidence(r),
     }))
 }
 export function mergeReviews(text, rows, current) {
