@@ -183,7 +183,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get_content_type()!='application/json':
             return self.reply(code=415)
         try:
-            if self.path=="/api/review-check":
+            if self.path=="/api/swap-check":
+                from swap_bridge import execute
+            elif self.path=="/api/review-check":
                 from review_bridge import execute
             else:
                 from import_bridge import execute
@@ -256,7 +258,7 @@ class Handler(BaseHTTPRequestHandler):
                 if pending and pending[2]=='/connect-delta':pending=None
                 client=None
             return self.reply('OK')
-        if self.path in ('/api/import-check','/api/review-check'):return self.import_query()
+        if self.path in ('/api/import-check','/api/review-check','/api/swap-check'):return self.import_query()
         if self.path in ('/api/review-lab', '/api/review-blob'):
             return self.shared_review()
         if self.path in ('/api/disconnect', '/api/storage-disconnect'):

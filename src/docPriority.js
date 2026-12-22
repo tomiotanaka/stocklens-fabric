@@ -1,3 +1,4 @@
+import {swapAnalysis} from './swaps.js'
 import {displayQty,needsReceipt} from './reconcile.js'
 import {key} from './importModel.js'
 import {reviewRows,states} from './reviews.js'
@@ -90,8 +91,22 @@ export function rankDocuments(data,month,details,company='',marks=new Map()){
       products.set(t.sku,info)
     }
   }
-  const items=details.map(row=>evidence(data.ledger.get(key(month,row[1],row[3],row[4],row[7],row[2])),row,history,products.get(row[3])))
-  const flagged=new Set(items.filter(x=>[3,4,5].includes(x.level)).map(x=>x.row))
+  const swaps=swapAnalysis(data,month)
+  const items=details.map(row=>{
+    const t=data.ledger.get(key(month,row[1],row[3],row[4],row[7],row[2]))
+    const item=evidence(t,row,history,products.get(row[3]))
+    const pair=swaps.bySale.get(t)
+    if(pair){
+      const {a,b}=pair
+      item.level=2.5
+      item.label='商品取り違えの候補'
+      item.swap=pair
+      item.reason='計上 '+(b.name||b.sku)+' → 実際に出した可能性 '+(a.name||a.sku)+'（'+a.sku+'）'
+      item.next='注文書・ピッキング記録・納品書の品番を確認'
+    }
+    return item
+  })
+  const flagged=new Set(items.filter(x=>[2.5,3,4,5].includes(x.level)).map(x=>x.row))
   const all=reviewRows([company,data.source],month,details,flagged)
   const lookup=new Map(all.map(d=>[d.row,d]))
   for(const x of items){
@@ -100,6 +115,6 @@ export function rankDocuments(data,month,details,company='',marks=new Map()){
     if(state===3||state===4){x.level=8;x.label=states[state]}
   }
   const cmp=new Intl.Collator('ja',{numeric:true})
-  items.sort((a,b)=>a.level-b.level||cmp.compare(a.row[1],b.row[1]))
-  return {items,all}
+  items.sort((a,b)=>a.level-b.level||(a.level===2.5?b.swap.score-a.swap.score:0)||cmp.compare(a.row[1],b.row[1]))
+  return {items,all,swaps}
 }

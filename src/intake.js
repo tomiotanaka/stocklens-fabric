@@ -1,4 +1,4 @@
-import {columns, convert, detect, guessHeader, headerAt, labels, merge, profileKey} from './importModel.js'
+import {attributes,columns, convert, detect, guessHeader, headerAt, labels, merge, profileKey} from './importModel.js'
 import {textBook} from './importFiles.js'
 
 export const kindsGuide={
@@ -11,7 +11,7 @@ const samples={
   stock:[['month','site','sku','actual','book','price'],['202609','福岡','001','89','100','300'],['202609','大阪','001','111','100','300']],
   split:[['month','site','sku','plus','minus','price'],['202609','福岡','001','0','11','300'],['202609','大阪','001','11','0','300']],
   ledger:[['month','id','kind','site','dest','sku','done','posted','customer','shipped','unit','pack','ball'],['202609','T01','移動','福岡','大阪','001','11','0','','','個','',''],['202609','T02','売上','福岡','','002','2','0','C01','2026-09-15','pk','24','6']],
-  catalog:[['sku','name','price','pack','ball'],['001','片栗粉','300','10','5'],['002','精米','2000','6','3']]
+  catalog:[['sku','name','price','pack','ball',...attributes],['001','片栗粉','300','10','5','北野食品','北の畑','粉類','1kg','F-01'],['002','精米','2000','6','3','北野食品','北の畑','米類','5kg','F-02']]
 }
 export function exampleFor(role,method='signed'){
   const [fields,...values]=samples[role==='inventory'&&['stock','split'].includes(method)?method:role]
@@ -36,7 +36,7 @@ export function inspectPaste(text,data,profiles,hint,sample=false,method){
     const fields=columns(cfg)[0].slice()
     if(cfg.role==='ledger'&&cfg.map.kind&&rows.slice(index+1).some(r=>['移動','在庫移動'].includes(String(r[headers.indexOf(cfg.map.kind)]).trim())))fields.push('dest')
     const checks=fields.map(k=>({field:labels[k],name:cfg.map[k]}))
-    if(cfg.role==='catalog')checks.push({field:'商品名・単価・入数のいずれか',name:cfg.map.name||cfg.map.price||cfg.map.pack||cfg.map.ball})
+    if(cfg.role==='catalog')checks.push({field:'商品名・単価・入数・分類などのいずれか',name:cfg.map.name||cfg.map.price||cfg.map.pack||cfg.map.ball||attributes.some(k=>cfg.map[k])})
     const result={checks,role:cfg.role,method:cfg.method,index,book}
     if(checks.some(x=>!x.name))return {...result,error:'見つからない列があります。「列を確認」で対応する列を選べます。月と営業所は共通値も指定できます。'}
     try{

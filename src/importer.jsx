@@ -1,3 +1,4 @@
+import {SwapPanel,SwapCheck} from './swapPanel.jsx'
 import {rankDocuments} from './docPriority.js'
 import {Signals} from './signals.jsx'
 import { Intake, Availability } from './intake.jsx'
@@ -543,7 +544,7 @@ function Results({ data, guided, marks, update, company, page, go, keep }) {
         '類似差異',
         ['種類', '商品コード', '商品名', '営業所', '差異数量', '照合先・根拠', '単位'],
         r.similar,
-        '同数の過不足、規格違い、ケース入数の倍数、同量の反復を抽出。相手は代表例です。候補同士は合算しないでください。',
+        '先に取り違え候補を表示します。その下の表では、拠点間の過不足・規格違い・ケース単位・反復を確認できます。',
       ],
       top: [
         site ? '拠点TOP30' : '全社TOP30',
@@ -584,13 +585,14 @@ function Results({ data, guided, marks, update, company, page, go, keep }) {
     [r, site, reviewed,summary,missingOnly,missingDocs,visibleDocs],
   )
   const [label, head, values, note] = report[tab] || report.items
-  React.useEffect(()=>{reset()},[tab,month,site,data])
+  const [docFilter,setDocFilter]=useState('')
+  React.useEffect(()=>{reset();if(tab==='docs'&&docFilter){search(docFilter);setDocFilter('')}},[tab,month,site,data])
   const parties = useMemo(()=>new Map(tab==='docs'?values.map((row,i)=>[row,visibleDocs[i]]):[]),[values,visibleDocs,tab])
   const matches = useMemo(
     () =>
       term
         ? values.filter((row) =>
-            [...row,parties.get(row)?.customer,parties.get(row)?.when,parties.get(row)?.product].join(' ').normalize('NFKC').toLowerCase().includes(term.normalize('NFKC').toLowerCase()),
+            [...row,parties.get(row)?.customer,parties.get(row)?.when,parties.get(row)?.product,parties.get(row)?.swap?.a.name,parties.get(row)?.swap?.a.sku].join(' ').normalize('NFKC').toLowerCase().includes(term.normalize('NFKC').toLowerCase()),
           )
         : values,
     [term, values, parties],
@@ -633,6 +635,7 @@ function Results({ data, guided, marks, update, company, page, go, keep }) {
       {page==='fabric'&&<p>保存した明細から照合データを作ります。基幹システムやFabricへの自動書き込みはありません。</p>}
       {(page==='home'||!page)&&<Availability {...{data,month,site,r,summary,view}} example={!page}/>}
       {(!page||page==='fabric')&&<FabricCheck key={month} data={data} month={month} />}
+      {page==='fabric'&&<SwapCheck key={month} analysis={ranking.swaps}/>}
       {page==='fabric'&&<p>上の照合は表示月の全営業所です。下の月次表には保存した全期間の棚卸し・伝票・判定を使います。</p>}
       {page!=='follow'&&r.corrected > 0 && (
         <div className="imNotice">
@@ -677,6 +680,8 @@ function Results({ data, guided, marks, update, company, page, go, keep }) {
           ))}
         </div>}
         <p>{note}</p>
+        {tab==='similar'&&<SwapPanel key={month+site} analysis={ranking.swaps} site={site} onOpen={id=>{view('docs');reset();setDocFilter(id)}}/>}
+        {tab==='similar'&&<h3>その他の類似差異</h3>}
         {tab==='docs'&&missingDocs.length>0&&<div className="imNotice">
           <strong>追加確認　出庫一致・入庫明細なし {missingDocs.length}枚</strong>
           <p>同じ月・商品で出庫元の不足と未計上合計が一致し、入庫先の棚卸し行がありません。差異ゼロの行を省く帳票もあります。受領記録と取消の有無を確認してください。</p>
@@ -742,6 +747,7 @@ function Results({ data, guided, marks, update, company, page, go, keep }) {
           <p className="imEmpty">
             {!term && tab === 'docs' && !data.ledger.size
               ? '伝票を追加すると、同じ月・拠点・商品の棚卸し数量と照合できます。'
+              : tab==='similar' ? 'ほかの類似差異はこの条件では見つかりませんでした。'
               : !term && tab === 'next' && r.months < 3
                 ? '対象の履歴は' + r.months + 'か月です。3か月分以上で点検候補が表示されます。'
                 : '該当する明細がありません。対象月と営業所を確認してください。'}

@@ -13,6 +13,12 @@ const fields = {
   sku: '商品コード|商品CD|品番|品目|商品番号|品目コード|製品コード|JAN|JANコード|SKU|code|prodID|productcode|商品ID',
   name: '商品名|品名|商品名称|製品名|名称|品目名|productname|name',
   unit: '単位|数え方|数量単位|unit',
+  maker: 'メーカー|メーカー名|メーカ|製造元|製造者|manufacturer|maker',
+  brand: 'ブランド|ブランド名|brand',
+  category: 'カテゴリー|カテゴリ|商品分類|商品分類名|分類|小分類|category',
+  spec: '規格|容量|内容量|規格名|spec|size',
+  shelf: 'ロケーション|棚番|棚番号|保管場所|棚位置|location|shelf',
+  confirmedSku: '取違確認商品コード|取違確定商品コード|取り違え確認商品コード|確認済み実出荷商品コード|confirmedSku',
   price: '単価|原価|原単価|在庫単価|評価単価|price',
   pack: 'ケース入数|ケース入数pk|ケース入数パック|CS入数|入数|入数個|入目|pack|入数個cs|入数個ケース',
   ball: 'ボール入数|ボール入数pk|ボール入数パック|内箱入数|ボール入目|BL入数|innerPack',
@@ -80,6 +86,7 @@ export function headerAt(rows, i) {
   must(new Set(headers.map(norm)).size === length, '同じ見出しが複数あります。列名を区別してください。')
   return headers
 }
+export const attributes=['maker','brand','category','spec','shelf']
 export function detect(headers) {
   const map = matchHeader(headers)
   if (!map.month && map.shipped) { map.month=map.shipped; delete map.shipped }
@@ -87,22 +94,22 @@ export function detect(headers) {
   const role =
     map.id && map.done
       ? 'ledger'
-      : !map.month && !map.site && !map.delta && method === 'signed' && (map.name || map.pack || map.ball || map.price)
+      : !map.month && !map.site && !map.delta && method === 'signed' && (map.name || map.pack || map.ball || map.price || attributes.some(k=>map[k]))
         ? 'catalog'
         : 'inventory'
   return { map, method, role, moneySign: 'linked', base: '個', month: '', site: '', sum: false }
 }
 export function columns({ role, method }) {
   const q = { stock: ['actual', 'book'], split: ['plus', 'minus'], signed: ['delta'], reverse: ['delta'] }
-  if (role === 'catalog') return [['sku'], ['name', 'pack', 'ball', 'price']]
+  if (role === 'catalog') return [['sku'], ['name', 'pack', 'ball', 'price', ...attributes]]
   if (role === 'ledger')
     return [
       ['month', 'site', 'sku', 'id', 'kind', 'done', 'posted'],
-      ['dest', 'unit', 'pack', 'ball', 'customer', 'customerName', 'shipped', 'doneUnit', 'postedUnit'],
+      ['dest', 'unit', 'pack', 'ball', 'customer', 'customerName', 'shipped', 'doneUnit', 'postedUnit', 'confirmedSku'],
     ]
   return [
     ['month', 'site', 'sku', ...q[method]],
-    ['name', 'unit', 'pack', 'ball', 'price', 'amount'],
+    ['name', 'unit', 'pack', 'ball', 'price', 'amount', ...attributes],
   ]
 }
 function monthOf(raw, ctx, detail=false) {
@@ -247,6 +254,11 @@ export function convert(rows, index, cfg, ctx, data) {
       if (ref.pack && pack) must(ref.pack === pack, '商品マスターとケース入数が異なります')
       if (ref.name && get('name')) must(ref.name === get('name'), '商品マスターと名称が異なります')
       must(pack !== 0, 'ケース入数は1以上にしてください')
+      const extra={}
+      for (const field of attributes) {
+        const value=get(field)?code(field):ref[field]
+        if(value)extra[field]=value
+      }
       const name = get('name') || ref.name || '',
         priceMilli = map.price
           ? get('price')
@@ -256,8 +268,8 @@ export function convert(rows, index, cfg, ctx, data) {
         price = priceMilli == null ? undefined : priceMilli / 1000
       if (role === 'catalog') {
         must(!table.has(sku), '商品コードが重複しています')
-        must(name || pack || price != null, '商品情報が空です')
-        table.set(sku, { sku, name, price, priceMilli, pack, ...(ball?{ball}:{}) })
+        must(name || pack || ball || price != null || Object.keys(extra).length, '商品情報が空です')
+        table.set(sku, { sku, name, ...extra, price, priceMilli, pack, ...(ball?{ball}:{}) })
         continue
       }
       const site = code('site'),
@@ -305,6 +317,7 @@ export function convert(rows, index, cfg, ctx, data) {
           dest,
           unit,
           ...(kind === '売上' && get('customer') ? {customer: code('customer')} : {}),
+          ...(kind==='売上' && get('confirmedSku') && get('confirmedSku')!==sku?{confirmedSku:code('confirmedSku')}:{}),
           ...(kind==='売上' && get('customerName')?{customerName:code('customerName')}:{}),
           ...(kind==='売上' && ship?{shipped:monthOf(ship,ctx,true)}:{}),
           ...(ball?{ball}:{}),
@@ -345,6 +358,10 @@ export function convert(rows, index, cfg, ctx, data) {
       if (prev) {
         must(!(prev.ball && ball && prev.ball!==ball) && !(prev.pack && pack && prev.pack!==pack),'訂正行の入数が異なります')
         must(prev.unit === unit, '同じ商品で単位が異なります')
+        for (const field of attributes) if(prev[field]){
+          must(!extra[field]||prev[field]===extra[field],labels[field]+'が訂正行で異なります')
+          extra[field]=prev[field]
+        }
         duplicates++
         must(cfg.sum, '月・営業所・商品が重複。加算できる訂正明細だけ「重複行を合算」を選択してください')
         must(prev.name === name && prev.pack === pack, '同じ商品の名称または入数が不一致です')
@@ -361,6 +378,8 @@ export function convert(rows, index, cfg, ctx, data) {
         site,
         sku,
         name,
+        ...extra,
+        ...(outgoing.label==="pk"||prev?.isPk?{isPk:true}:{}),
         pack: pack??prev?.pack,
         ...((ball||prev?.ball)?{ball:ball||prev.ball}:{}),
         unit,
@@ -462,6 +481,9 @@ export function tableRows(batch) {
       : role === 'catalog'
         ? ['sku', 'name', 'price', 'pack', 'ball']
         : ['id', 'month', 'kind', 'site', 'dest', 'sku', 'done', 'posted', 'unit']
+  for(const field of (role==='ledger'?['confirmedSku']:attributes)){
+    if(Array.from(table.values()).some(r=>r[field]))cols.push(field)
+  }
   return [
     cols.map((k) => (k === 'qty' ? '差異数量' : labels[k])),
     ...Array.from(table.values(), (r) =>

@@ -9,10 +9,10 @@ export function Signals({items,sample=false}){
   let rank=0
   return <section className="slSignals">
     <header><h3>先に確認する伝票</h3><b>{items.length}件</b></header>
-    <p>実績と計上の差が一致する伝票を優先し、次に普段の売上数や荷姿から残差を説明できる伝票を並べます。同順位は伝票番号順です。</p>
+    <p>実績と計上の差が一致する伝票を優先し、次に類似商品の過不足、普段の売上数や荷姿から残差を説明できる伝票を並べます。同順位は伝票番号順です。</p>
     {!items.length&&<p>この条件で候補はありません。得意先コード・過去の売上・商品の入数があると比較できる範囲が広がります。</p>}
-    <ol>{items.slice(0,limit).map(({row:r,doc,label,level,context,next,raw,reason,when,customer,product,sizesText,scenarios},i)=>{
-      if(!i||level!==items[i-1].level)rank=i+1
+    <ol>{items.slice(0,limit).map(({row:r,doc,label,level,swap,context,next,raw,reason,when,customer,product,sizesText,scenarios},i)=>{
+      if(!i||level!==items[i-1].level||(level===2.5&&swap.score!==items[i-1].swap.score))rank=i+1
       return <li key={doc.key}>
         <div className="slSignalRank">{rank}位</div>
         <div>
@@ -22,6 +22,7 @@ export function Signals({items,sample=false}){
           {sizesText&&<div>{sizesText}</div>}
           {context&&<div className="slContext">{context}</div>}
           <strong>{reason}</strong>
+          {swap&&<div className="slContext">{swap.quantity}　{swap.reasons.join(' ／ ')}</div>}
           {scenarios.map(x=><div key={x} className="slCase">{x}</div>)}
           <div className="slNext">次の手順　{next}</div>
         </div>
@@ -58,6 +59,7 @@ export function SignalExample(){
   const {items}=rankDocuments(data,'2026-09',reconcile(data,'2026-09','',true))
   return <main className="slTrial">
     <a href="#monthly">← 月次の見本へ</a>
+    <p><a href="#swaps">似た商品の取り違えも試す →</a></p>
     <div className="slCaption">STOCKLENS　/　架空の出荷例</div>
     <h1>どの伝票から調べる？</h1>
     <p>福岡の片栗粉は1ケース24pk、1ボール6pk。みどり食堂の過去3回の売上は毎回10pkです。条件を切り替えて確認してください。</p>

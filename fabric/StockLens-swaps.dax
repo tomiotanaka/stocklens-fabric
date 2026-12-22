@@ -1,0 +1,22 @@
+EVALUATE
+VAR Inputs =
+  DATATABLE (
+    "seqNo", INTEGER, "shortUnits", INTEGER, "extraUnits", INTEGER,
+    "shortFactor", INTEGER, "extraFactor", INTEGER, "saleUnits", INTEGER,
+    "titleFlag", INTEGER, "makerFlag", INTEGER, "brandFlag", INTEGER,
+    "classFlag", INTEGER, "sizeFlag", INTEGER, "codeFlag", INTEGER,
+    "shelfFlag", INTEGER, "caseFlag", INTEGER, "innerFlag", INTEGER,
+    "priorFlag", INTEGER, "habitFlag", INTEGER,
+    /*ROWS*/{{1,-10,10,1,1,10,1,1,1,1,1,1,1,1,1,0,1}}/*END*/
+  )
+RETURN
+  SELECTCOLUMNS (
+    Inputs, "k", [seqNo],
+    "balanced", IF([shortUnits]<0 && [extraUnits]>0 &&
+      MOD(-[shortUnits],[shortFactor])=0 && MOD([extraUnits],[extraFactor])=0 &&
+      QUOTIENT(-[shortUnits],[shortFactor])=QUOTIENT([extraUnits],[extraFactor]),1,0),
+    "docHit", IF([saleUnits]>0 && [saleUnits]=[extraUnits],1,0),
+    "points", 3*[titleFlag]+2*[makerFlag]+2*[brandFlag]+2*[classFlag]+
+      2*[sizeFlag]+[codeFlag]+2*[shelfFlag]+[caseFlag]+[innerFlag]+7*[priorFlag]+6*[habitFlag]
+  )
+ORDER BY [k]
