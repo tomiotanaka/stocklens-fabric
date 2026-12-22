@@ -23,6 +23,7 @@ export function Signals({items,sample=false}){
           {context&&<div className="slContext">{context}</div>}
           <strong>{reason}</strong>
           {swap&&<div className="slContext">{swap.quantity}　{swap.reasons.join(' ／ ')}</div>}
+          {swap?.shelfNotice&&<div className="slNext">再発防止　{swap.a.shelf} と {swap.b.shelf} の置き場所を離すことを検討してください。「類似差異」で移動先を試せます。</div>}
           {scenarios.map(x=><div key={x} className="slCase">{x}</div>)}
           <div className="slNext">次の手順　{next}</div>
         </div>

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {swapAnalysis,swapInput,swapChecks,verifySwaps} from './src/swaps.js'
+import {shelfRelation,checkShelf,swapAnalysis,swapInput,swapChecks,verifySwaps} from './src/swaps.js'
 import {rankDocuments} from './src/docPriority.js'
 import {sampleData} from './src/flexLogic.js'
 import {reconcile} from './src/reconcile.js'
@@ -77,4 +77,63 @@ test('closed review drops below new candidates without changing inventory',()=>{
   const updated=rankDocuments(d,month,reconcile(d,month,'',true),'',new Map([[r.items[0].doc.key,[4,0,5]]]))
   assert.equal(updated.items.at(-1).row[1],'S203')
   assert.deepEqual(d,prev)
+})
+
+test('only confirmed mistakes justify location advice, independent of a quantity match',()=>{
+  const r=swapAnalysis(sampleSwaps(),month)
+  assert.equal(r.advice.length,1)
+  assert.equal(r.advice[0].count,1)
+  assert.equal(r.advice[0].last,'2026-07')
+  assert.equal(r.pairs[0].shelfNotice,r.advice[0])
+  assert.equal(r.pairs[1].shelfNotice,undefined)
+  assert.equal(swapAnalysis(sampleSwaps(1),month).advice.length,0)
+  assert.equal(swapAnalysis(sampleSwaps(2),month).advice.length,1)
+  const moved=swapAnalysis(sampleSwaps(3),month)
+  assert.equal(moved.advice.length,0)
+  assert.equal(moved.pairs[0].sale.id,'S203')
+})
+test('location advice supports both directions, excludes other sites and future or expired confirmations',()=>{
+  const d=sampleSwaps()
+  const record=[...d.ledger.values()].find(t=>t.confirmedSku)
+  for(const [when,office,count] of [['2025-08','福岡',0],['2025-09','福岡',1],['2026-07','大阪',0],['2026-10','福岡',0],['2026-09','福岡',1]]){
+    record.month=when
+    record.site=office
+    assert.equal(swapAnalysis(d,month).advice.length,count)
+  }
+  const t=[...d.ledger.values()].find(x=>x.id==='S203')
+  Object.assign(record,{month:'2026-08',sku:'K101',confirmedSku:'K102'})
+  t.confirmedSku='K101'
+  const result=swapAnalysis(d,month)
+  assert.deepEqual(result.advice.map(v=>[v.count,v.current]),[[2,1]])
+  for(const v of d.inventory.values())v.qty=0
+  assert.equal(swapAnalysis(d,month).advice.length,1)
+  delete t.confirmedSku
+  assert.equal(swapAnalysis(d,month).advice.length,0)
+})
+test('shelf codes use real prefixes, fixed width and explicit positions',()=>{
+  for(const [from,to,result] of [['Ｆ－０１','f-01','same'],['A-10-02','A-10-03','adjacent'],
+    ['A-09','A-10','adjacent'],['A-9','A-10','other'],['F-01','G-02','other'],
+    ['','A','unknown'],['未設定','未設定','unknown'],['不明','不明','unknown']]){
+    assert.equal(shelfRelation(from,to),result)
+  }
+  const d=sampleSwaps()
+  const file=[...d.inventory.values()].find(x=>x.sku==='K101')
+  file.shelf='F-02'
+  assert.equal(swapAnalysis(d,month).advice[0].relation,'same')
+  file.shelf=''
+  assert.equal(swapAnalysis(d,month).advice.length,0)
+})
+test('trial positions are read-only and checked against this month and warehouse',()=>{
+  const d=sampleSwaps(),original=structuredClone(d)
+  const {advice,occupied}=swapAnalysis(d,month)
+  const check=target=>checkShelf(advice[0],'K102',target,occupied)
+  assert.deepEqual(['','F-02','F-01','F-00','C-11','F-08'].map(check),['unknown','unchanged','same','adjacent','occupied','check'])
+  assert.deepEqual(d,original)
+  const next=structuredClone(d)
+  for(const v of d.inventory.values()){
+    const t={...v,month:'2026-10',shelf:v.sku==='K102'?'F-08':v.shelf}
+    next.inventory.set(JSON.stringify([t.month,t.site,t.sku]),t)
+  }
+  assert.equal(swapAnalysis(next,month).advice.length,1)
+  assert.equal(swapAnalysis(next,'2026-10').advice.length,0)
 })

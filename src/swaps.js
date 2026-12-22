@@ -25,14 +25,62 @@ function similarity(a,b){
   for(const gram of a.grams)if(b.grams.has(gram))n++
   return n>=2 && 4*n>=a.grams.size+b.grams.size?1:0
 }
-function near(a,b,allowSame){
-  const lex=v=>String(v).normalize('NFKC').toLowerCase().replace(/\s/g,'')
+function near(a,b){
+  const lex=shelfCode
   if(!a||!b)return false
   const x=lex(a),y=lex(b)
-  if(x===y)return allowSame
+  if(x===y)return false
   const i=x.match(/^(.*?)(\d{1,12})$/),j=y.match(/^(.*?)(\d{1,12})$/)
   return !!(i&&j&&i[1]===j[1]&&i[2].length===j[2].length&&Math.abs(+i[2]-Number(j[2]))===1)
 }
+const shelfCode=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/\s/g,'')
+const hasShelf=v=>!['','-','未設定','不明','なし','未登録','n/a','null'].includes(shelfCode(v))
+export function shelfRelation(a,b){
+  if(!hasShelf(a)||!hasShelf(b))return 'unknown'
+  if(shelfCode(a)===shelfCode(b))return 'same'
+  return near(a,b)?'adjacent':'other'
+}
+const incidentKey=(site,x,y)=>x<y?key(site,x,y):key(site,y,x)
+
+// Use the selected month's shelf positions even for an earlier incident.
+// The prevention step is independent of the direction and amount of a new discrepancy.
+function shelfReview(data,month){
+  const recorded=new Map(),occupied=new Set()
+  for(const v of data.inventory.values()){
+    if(v.month===month&&hasShelf(v.shelf))occupied.add(key(v.site,shelfCode(v.shelf)))
+  }
+  for(const t of data.ledger.values()){
+    if(t.kind!=='売上'||!t.confirmedSku||t.sku===t.confirmedSku||t.month>month||serial(month)-serial(t.month)>12)continue
+    const a=data.inventory.get(key(month,t.site,t.sku))
+    const b=data.inventory.get(key(month,t.site,t.confirmedSku))
+    if(!a||!b)continue
+    const id=incidentKey(t.site,a.sku,b.sku)
+    const item=recorded.get(id)||{id,site:t.site,a,b,count:0,current:0,last:t.month}
+    item.count++
+    if(t.month===month)item.current++
+    if(t.month>item.last)item.last=t.month
+    recorded.set(id,item)
+  }
+  const notices=new Map()
+  for(const item of recorded.values()){
+    const {a,b,current}=item
+    if(!current&&!a.qty&&!b.qty)continue
+    const relation=shelfRelation(a.shelf,b.shelf)
+    if(relation==='same'||relation==='adjacent')notices.set(item.id,{...item,relation})
+  }
+  return {notices,occupied}
+}
+export function checkShelf(item,moving,target,occupied){
+  if(!hasShelf(target))return 'unknown'
+  const from=item.a.sku===moving?item.a:item.b
+  const other=from===item.a?item.b:item.a
+  if(shelfRelation(from.shelf,target)==='same')return 'unchanged'
+  const result=shelfRelation(other.shelf,target)
+  if(result!=='other')return result
+  if(occupied.has(key(item.site,shelfCode(target))))return 'occupied'
+  return 'check'
+}
+
 function history(data,month){
   const purchases=new Map(),confirmed=new Map(),sizes=new Map()
   for(const t of data.ledger.values()){
@@ -67,7 +115,7 @@ const same=(a,b,k)=>!!a[k]&&a[k]===b[k]
 const names=['商品名','メーカー','ブランド','カテゴリー','規格','品番が隣接','棚が同じか隣接','ケース入数','ボール入数','確認済みの取違','得意先の購入傾向']
 function compare(a,b,confirmed){
   return [similarity(a,b),same(a,b,'maker'),same(a,b,'brand'),same(a,b,'category'),same(a,b,'spec'),
-    near(a.sku,b.sku,false),near(a.shelf,b.shelf,true),same(a,b,'pack'),same(a,b,'ball'),confirmed>0].map(Number)
+    near(a.sku,b.sku),['adjacent','same'].includes(shelfRelation(a.shelf,b.shelf)),same(a,b,'pack'),same(a,b,'ball'),confirmed>0].map(Number)
 }
 function supported([n,m,b,c,s,,,p,h,f,u]){
   // Never infer product identity from quantities, location or similar codes alone.
@@ -135,7 +183,12 @@ export function swapAnalysis(data,month){
     }
   }
   pairs.sort((x,y)=>y.score-x.score||compareCode.compare(x.b.sku,y.b.sku)||compareCode.compare(x.a.sku,y.a.sku))
-  return {pairs,bySale,limited}
+  const {notices,occupied}=shelfReview(data,month)
+  const attach=x=>{x.shelfNotice=notices.get(incidentKey(x.b.site,x.a.sku,x.b.sku))}
+  pairs.forEach(attach)
+  bySale.forEach(attach)
+  const advice=[...notices.values()].sort((a,b)=>b.current-a.current||b.count-a.count||b.last.localeCompare(a.last))
+  return {pairs,bySale,limited,advice,occupied}
 }
 export function swapInput(pairs){
   return pairs.map((v,i)=>[i+1,v.a.left,v.b.left,v.f1,v.f2,v.sale?.posted||0,...v.flags])

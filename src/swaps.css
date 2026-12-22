@@ -21,3 +21,14 @@
 .swapBox summary{font-weight:650;cursor:pointer;margin-block:10px}
 .swapBox a{color:#00695b}
 @media(max-width:580px){.swapProducts>div{padding:8px}.swapProducts strong{font-size:14px}.swapProducts small{font-size:11px}.swapBox input{font-size:16px}.swapBox h3{font-size:16px}}
+.swapBox .shelfAdvice{border:1px solid #b4dbd1;background:#f0faf6;border-radius:10px;margin:14px 0;padding:14px 16px;color:#154e46}
+.shelfAdvice .swapHead strong{font-size:16px;color:#005b4e}
+.shelfAdvice .swapHead b{font-size:13px}
+.shelfAdvice p{margin:6px 0;line-height:1.65;color:#264d4b}
+.shelfAdvice summary{color:#006958;margin-bottom:0}
+.shelfFields{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;margin:10px 0}
+.shelfFields label{display:grid;gap:4px;min-width:0;font-weight:650}
+.shelfFields select,.shelfFields input{width:100%;min-width:0;padding:8px 10px;min-height:42px;color:#172f40;background:#fff;border-radius:7px;border:1px solid #adcbc6;font-size:15px}
+.shelfResult{font-weight:650;margin:6px 0}
+.swapBox .shelfCheck{color:#68512b;font-size:13px}
+@media(max-width:550px){.shelfFields{grid-template-columns:1fr}.swapBox .shelfAdvice{padding:12px}.shelfFields select,.shelfFields input{font-size:16px}}
