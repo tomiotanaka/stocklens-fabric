@@ -96,7 +96,7 @@ export function Welcome({start}){
     <button onClick={start}><FileUp/><b>自社データを取り込む</b><span>月・営業所・商品コード・数量のある表を準備してください。Excel、CSV、貼り付けに対応。</span><strong>データ取込 <ArrowRight size={17}/></strong></button>
     <a href="#monthly"><ClipboardCheck/><b>見本で使い方を試す</b><span>福岡と大阪で11個の過不足。架空の伝票を確認して、翌月の点検順を変えてみましょう。</span><strong>見本で体験 <ArrowRight size={17}/></strong></a>
   </div>
-  <div className="fiveLink"><a href="#swaps">似た商品の取り違えと得意先の履歴を試す →</a><p/><a href="#signals">ケース・ボール・pkの取り違えを伝票から探す →</a><p/><a href="#field">架空の10万組で、調べる枚数と見逃しを比べる →</a><p/><b>Fabricで全社の点検順を検証</b><p>100営業所・5年分の架空の300万明細を使い、拠点ごとに集計がずれないよう、Power BI と Spark の計算結果を照合しました。</p><p><a href="#proof">出庫と入庫を照合すると、誤検出は80件から8件に、見逃しは19件から48件に →</a>（架空の1,000組）</p><p>「入庫明細なしも確認」を選ぶと、見逃しを38件まで減らす代わりに誤検出が2件増える理由を確認できます。</p><p>公開版はブラウザ内で分析します。接続版はOneLakeの判定履歴とPower BIの集計を照合できます。</p><a href="#morning">朝の5品を45か月で比べる</a>　<a href="#study">作業時間を測る</a></div>
+  <div className="fiveLink"><a href="#proposals">チームの提案事項を開く →</a><p/><a href="#swaps">似た商品の取り違えと得意先の履歴を試す →</a><p/><a href="#signals">ケース・ボール・pkの取り違えを伝票から探す →</a><p/><a href="#field">架空の10万組で、調べる枚数と見逃しを比べる →</a><p/><b>Fabricで全社の点検順を検証</b><p>100営業所・5年分の架空の300万明細を使い、拠点ごとに集計がずれないよう、Power BI と Spark の計算結果を照合しました。</p><p><a href="#proof">出庫と入庫を照合すると、誤検出は80件から8件に、見逃しは19件から48件に →</a>（架空の1,000組）</p><p>「入庫明細なしも確認」を選ぶと、見逃しを38件まで減らす代わりに誤検出が2件増える理由を確認できます。</p><p>公開版はブラウザ内で分析します。接続版はOneLakeの判定履歴とPower BIの集計を照合できます。</p><a href="#morning">朝の5品を45か月で比べる</a>　<a href="#study">作業時間を測る</a></div>
   <a href="#demo">300万明細の検証デモを見る（架空データ）</a>
  </div>
 }

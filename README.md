@@ -2,6 +2,8 @@
 
 **[StockLens を開く](https://stocklens-fabric-demo.rinenqa.workers.dev/)**　初回は「自社データを取り込む」で棚卸しを選び、列と数量の向きを確認します。翌月からは同じブラウザで「翌月・伝票を追加」。表示月や営業所を切り替えて比較し、「月別履歴」でCSVを保存できます。[毎月の使い方と保存範囲](docs/IMPORT.md)
 
+**[チームで棚の見直しに回答する](https://stocklens-fabric-demo.rinenqa.workers.dev/#proposals)**　公開版では営業担当と倉庫担当を切り替えて体験できます。社内の接続版では提案を1件ずつ OneLake で共有し、元の帳票を持たない社員も回答できます。[設定と共有範囲](docs/IMPORT.md#提案事項一覧と回答履歴)
+
 **[移動の割合を変えて、追加確認の価値を比べる](https://stocklens-fabric-demo.rinenqa.workers.dev/#field)**　同じ10万組で3方式を比較します。自社画面では過去の判定を営業所別に集計し、専用CSVで翌月の順位まで検算できます。[手順と検証条件](docs/FIELD.md)
 
 **[移動伝票の候補を4方式で比較する](https://stocklens-fabric-demo.rinenqa.workers.dev/#proof)**　正解を決めた架空の1,000組で、両側の合計を見ると誤検出は80件から8件、見逃しは19件から48件に。さらに「入庫明細なしも確認」を選ぶと、候補は154組から166組、見逃しは38件、誤検出は10件です。300万明細の集計とは独立した検証です。[Power BIでの追試](docs/REVIEWS.md) · [手元の測定と月別の内訳](docs/MONTHLY.md)

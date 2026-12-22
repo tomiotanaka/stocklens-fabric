@@ -100,8 +100,10 @@ class Handler(BaseHTTPRequestHandler):
         global delta_auth
         if not result.get('access_token'):
             return self.reply('OneLake に接続できません。', code=401)
-        delta_auth = (result['access_token'], time.monotonic()+max(0,int(result.get('expires_in',300))-60))
-        return self.reply('OneLake に接続しました。元の画面に戻り、「共有を開始」または「4表を更新」を押してください。')
+        from proposal_store import identity
+        actor=identity(result.get('id_token_claims') or {})
+        delta_auth = (result['access_token'], time.monotonic()+max(0,int(result.get('expires_in',300))-60),actor)
+        return self.reply('OneLake に接続しました。元の画面に戻り、「共有一覧を開く」「共有を開始」または「4表を更新」を押してください。')
 
     def delta_read(self,flex=False,send=False):
         auth = delta_auth
@@ -135,6 +137,24 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply('OneLake での取得または検算に失敗しました。',code=502)
         finally:
             delta_lock.release()
+
+    def proposals(self):
+        from proposal_store import exchange, BoardError
+        auth = delta_auth
+        if not auth or auth[1]<=time.monotonic():
+            return self.reply('OneLake に接続してから、共有一覧を開いてください。',code=401)
+        if self.headers.get_content_type()!='application/json':
+            return self.reply(code=415)
+        try:
+            size=int(self.headers.get('Content-Length','0'))
+            if not 0<size<=65536:return self.reply(code=413)
+            result=exchange(auth[0],auth[2],json.loads(self.rfile.read(size)))
+            if delta_auth is not auth:return self.reply('接続が変わりました。再取得してください。',code=401)
+            return self.reply(json.dumps(result,ensure_ascii=False,separators=(',',':')),'application/json')
+        except BoardError as exc:
+            return self.reply(str(exc),code=exc.status)
+        except Exception:
+            return self.reply('保存状態を確認できません。接続を確認して一覧を再取得してください。',code=502)
 
     def cycle(self):
         auth = delta_auth
@@ -248,6 +268,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(json.dumps(result),'application/json')
             except SyncError as exc:return self.reply(str(exc),code=422)
             except Exception:return self.reply('照合結果を取得できません。',code=502)
+        if self.path=='/api/proposals':return self.proposals()
         if self.path=='/api/cycle':return self.cycle()
         if self.path=='/api/field-send':return self.delta_read(send=True)
         if self.path=='/api/flex':return self.delta_read(flex=True)

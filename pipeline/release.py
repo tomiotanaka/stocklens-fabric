@@ -49,7 +49,7 @@ files+=['src/study.jsx','src/studyLogic.js','pipeline/cycle_store.py','pipeline/
         'pipeline/test_cycle.py','src/cycle.jsx','src/cycle.css','src/cycleLogic.js','src/cycleRecord.json','src/measure.jsx','cycle.test.js','docs/CYCLE.md']
 assert '/api/cycle' not in html and '月次フォロー' in html
 files+=['pipeline/delta_read.py','pipeline/test_delta_read.py','src/delta.jsx','src/delta.css','src/deltaRecord.json']
-assert not any(s in html for s in ('/api/five','/api/delta','/connect-delta','onelake.dfs.fabric.microsoft.com'))
+assert not any(s in html for s in ('/api/proposals','/api/five','/api/delta','/connect-delta','onelake.dfs.fabric.microsoft.com'))
 files+=['pipeline/build_lab.py','pipeline/fabric_lab.py','fabric/StockLens-Lab.ipynb','docs/FABRIC_LAB.md']
 files+=['pipeline/review_store.py','pipeline/test_review_store.py','src/shareReview.jsx']
 files+=['reviews.test.js','pipeline/review_audit.py','pipeline/review_score.mjs','pipeline/review_bridge.py','pipeline/test_review_bridge.py','docs/REVIEWS.md']
@@ -57,6 +57,7 @@ files+=['src/shareExample.jsx','pipeline/workload.mjs','pipeline/verify_workload
 files+=['experiments/inspection/'+s for s in 'protocol.md README.md SHA256SUMS index.html inventory.csv ledger.csv example.json reviews.json'.split()]
 assert not any(s in html for s in ('/connect-storage','/api/review-blob','/api/review-lab'))
 assert '福岡と大阪の同時更新を試す' in html
+files+=['src/team.js','src/team.jsx','team.test.js','pipeline/proposal_store.py','pipeline/test_proposal_store.py']
 files+=['src/proposals.js','src/proposalLog.jsx','proposals.test.js']
 files+=['src/swaps.js','src/swapPanel.jsx','src/swaps.css','src/swapSample.js','swaps.test.js','fabric/StockLens-swaps.dax','pipeline/swap_bridge.py','pipeline/test_swap_bridge.py']
 tmp=out/'source.tmp'

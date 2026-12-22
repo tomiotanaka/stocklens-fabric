@@ -1,3 +1,4 @@
+import {useTeam,TeamBar} from './team.jsx'
 import {ProposalList,useProposals} from './proposalLog.jsx'
 import {register} from './proposals.js'
 import {shelfReview} from './swaps.js'
@@ -611,7 +612,10 @@ function Results({ data, proposalHistory, guided, marks, update, company, page, 
     filterMissing(false)
     search('')
   }
-  if(page==='proposals')return <ProposalList book={proposals}/>
+  if(page==='proposals')return <>
+    {server?<TeamBar team={proposalHistory.team}/>:<a href="#proposals">チームでの回答と共有を体験する（架空の見本） →</a>}
+    <ProposalList book={proposals}/>
+  </>
   return (
     <section className="imStack">
       <div className="imLine">
@@ -780,7 +784,8 @@ export function Importer({seed,save,names,status,openCompany}) {
   const [company, selectCompany] = useState(seed.company)
   const local=data.source==='local'
   const [proposals,setProposals]=useState(()=>seed.proposals||new Map())
-  const proposalHistory={log:proposals,temporary:!local||!keep,async save(next){
+  const team=useTeam()
+  const proposalHistory={team:server&&local?team:null,log:proposals,temporary:!local||!keep,async save(next){
     if(local&&keep&&!await save(company,{data,marks,proposals:next}))return false
     setProposals(next)
     return true
@@ -1005,10 +1010,11 @@ export function Importer({seed,save,names,status,openCompany}) {
               </div>
               {clear ? (
                 <div className="imActions">
-                  <b>{local&&keep?alias(company)+'の全期間の保存明細・判定・提案履歴を削除します。':'この画面の内容を消去します。'}</b>
+                  <b>{local&&keep?alias(company)+'の全期間の保存明細・判定・端末の提案履歴を削除します。OneLake の共有履歴は残ります。':'この画面の内容を消去します。'}</b>
                   <button
                     className="secondary"
                     onClick={async () => {
+                      if(team.board)await team.close()
                       if(local&&keep&&!await save(company,null))return
                       history.replaceState(null,'',location.pathname+location.search)
                       guide(false)

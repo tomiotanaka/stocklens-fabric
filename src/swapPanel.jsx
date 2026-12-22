@@ -26,7 +26,7 @@ const checks={
   occupied:'この棚番には、同じ営業所の今月の明細に別の商品があります。現場で空きを確認してください。',
   check:'棚番上は隣り合いません。現場で距離・空き・保管条件を確認してください。'
 }
-function ShelfAdvice({item,occupied,answer}){
+function ShelfAdvice({item,occupied,answer,shared,disabled}){
   const {site,a,b,relation,count,current,last}=item
   const [moving,move]=useState(a.sku),[target,change]=useState('')
   const label=p=>(p.name||p.sku)+'（'+p.shelf+'）'
@@ -44,7 +44,8 @@ function ShelfAdvice({item,occupied,answer}){
       <div role="status" className="shelfResult">{checks[result]}</div>
       <small>試算だけで登録は変わりません。実際に移動したら、次の棚卸し表に新しいロケーションを入れて再確認します。</small>
     </details>
-    <AnswerButtons id={item.proposalId} answer={answer}/>
+    {shared&&<b>チーム共有済み</b>}
+    <AnswerButtons disabled={disabled} id={item.proposalId} answer={answer}/>
     <small>回答すると提案を閉じます。「今のままでよい」は「改善必要なし」として一覧に残ります。</small>
   </section>
 }
@@ -68,9 +69,12 @@ export function SwapPanel({analysis,site='',onOpen,book,openLog}){
       <button type="button" {...(!openLog?{'aria-expanded':expanded}:{})} onClick={openLog||(()=>toggle(!expanded))}>{expanded?'一覧を閉じる':'提案事項一覧'}（{book.entries.size}件）</button>
       {book.message&&<span role="status">{book.message}</span>}
     </div>
+    {book.sample&&<a href="#proposals">{server?'チームの提案事項を開く →':'チームでの回答と共有を体験する →'}</a>}
+    {book.team?.board&&<p>Fabric 共有中 ・ {book.team.group}　共有済みの提案への回答はチームに届きます。</p>}
+    {book.team?.error&&<p role="alert">{book.team.error}「提案事項一覧」を確認してください。</p>}
     {expanded&&<ProposalList book={book}/>}
     {(all.length>0||analysis.advice.length>0)&&<input type="search" aria-label="取り違え候補を検索" value={term} placeholder="品番・商品名・棚・代表伝票で検索" onChange={e=>{find(e.target.value);show(4)}}/>}
-    {advice.slice(0,adviceLimit).map(item=><ShelfAdvice item={item} answer={book.answer} key={item.proposalId} occupied={analysis.occupied}/>)}
+    {advice.slice(0,adviceLimit).map(item=><ShelfAdvice item={item} answer={book.answer} shared={!!book.entries.get(item.proposalId)?.sharedId} disabled={book.blocked} key={item.proposalId} occupied={analysis.occupied}/>)}
     {advice.length>adviceLimit&&<button type="button" onClick={()=>expand(adviceLimit+5)}>ほかの配置見直しを表示（残り{advice.length-adviceLimit}組）</button>}
     {list.slice(0,limit).map(({a,b,score,reasons,sale,label,f1,f2,flags,shelfNotice},i)=>{
       if(!i||list[i-1].score!==score)rank=i+1

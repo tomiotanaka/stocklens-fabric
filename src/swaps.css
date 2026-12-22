@@ -50,3 +50,14 @@
 .proposalEvents li{display:flex;gap:2px 14px;flex-wrap:wrap;align-items:baseline;padding:3px 0}
 .proposalEvents time{color:#455e70;font-size:13px;font-variant-numeric:tabular-nums}
 @media(max-width:540px){.proposalFilters,.proposalActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.proposalActions button,.proposalFilters button{font-size:13px;padding:8px 3px;margin:0}.proposalEvents li{display:grid}.proposalList .swapHead{font-size:15px}}
+.teamBar{background:#f1faf8;border-color:#add9cf}
+.teamControls{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:10px 0}
+.teamControls label{display:grid;flex:1 1 160px;gap:4px;font-size:13px;font-weight:650;min-width:0}
+.teamControls button,.teamControls form{margin:0;min-height:42px}
+.teamControls button:last-child,.teamConfirm button:first-of-type{background:#075e56;color:#fff}
+.swapBox .teamBy{color:#006858;margin:6px 0;font-weight:650}
+.swapBox [role=alert]{color:#972600;font-weight:650}
+.teamConfirm{background:#fff7e5;padding:10px 14px;border-radius:10px}
+.teamConfirm button,.proposalItem>button{margin-right:8px}
+.proposalEvents li span{font-size:13px;overflow-wrap:anywhere}
+@media(max-width:540px){.teamControls{display:grid;align-items:stretch}.teamControls button{width:100%}}
