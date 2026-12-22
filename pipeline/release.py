@@ -57,6 +57,7 @@ files+=['src/shareExample.jsx','pipeline/workload.mjs','pipeline/verify_workload
 files+=['experiments/inspection/'+s for s in 'protocol.md README.md SHA256SUMS index.html inventory.csv ledger.csv example.json reviews.json'.split()]
 assert not any(s in html for s in ('/connect-storage','/api/review-blob','/api/review-lab'))
 assert '福岡と大阪の同時更新を試す' in html
+files+=['src/proposals.js','src/proposalLog.jsx','proposals.test.js']
 files+=['src/swaps.js','src/swapPanel.jsx','src/swaps.css','src/swapSample.js','swaps.test.js','fabric/StockLens-swaps.dax','pipeline/swap_bridge.py','pipeline/test_swap_bridge.py']
 tmp=out/'source.tmp'
 with zipfile.ZipFile(tmp,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:

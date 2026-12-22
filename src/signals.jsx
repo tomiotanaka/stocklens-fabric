@@ -1,10 +1,11 @@
+import {pending} from './proposals.js'
 import React,{useState} from 'react'
 import {rankDocuments} from './docPriority.js'
 import {reconcile} from './reconcile.js'
 import {sampleData} from './flexLogic.js'
 import './signals.css'
 
-export function Signals({items,sample=false}){
+export function Signals({items,sample=false,log}){
   const [limit,more]=useState(5)
   let rank=0
   return <section className="slSignals">
@@ -23,7 +24,7 @@ export function Signals({items,sample=false}){
           {context&&<div className="slContext">{context}</div>}
           <strong>{reason}</strong>
           {swap&&<div className="slContext">{swap.quantity}　{swap.reasons.join(' ／ ')}</div>}
-          {swap?.shelfNotice&&<div className="slNext">再発防止　{swap.a.shelf} と {swap.b.shelf} の置き場所を離すことを検討してください。「類似差異」で移動先を試せます。</div>}
+          {swap?.shelfNotice&&pending(log,swap.shelfNotice)&&<div className="slNext">再発防止　{swap.a.shelf} と {swap.b.shelf} の置き場所を離すことを検討してください。「類似差異」で移動先を試せます。</div>}
           {scenarios.map(x=><div key={x} className="slCase">{x}</div>)}
           <div className="slNext">次の手順　{next}</div>
         </div>

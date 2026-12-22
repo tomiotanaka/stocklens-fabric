@@ -1,5 +1,5 @@
 import React,{useState,useRef,useEffect} from 'react'
-import {House,ChartNoAxesColumnIncreasing,Box,ClipboardCheck,Trophy,ScanSearch,ReceiptText,CloudCheck,FileUp,Menu,CalendarDays,FileText,ArrowRight,Database} from 'lucide-react'
+import {House,ChartNoAxesColumnIncreasing,Box,ListChecks,ClipboardCheck,Trophy,ScanSearch,ReceiptText,CloudCheck,FileUp,Menu,CalendarDays,FileText,ArrowRight,Database} from 'lucide-react'
 import {loadBook,writeBook} from './workbook'
 import './workspace.css'
 
@@ -54,6 +54,7 @@ const nav=[
  ['home','ダッシュボード',House],['upload','データ取込',FileUp],['history','月別履歴',CalendarDays],
  ['branches','営業所別分析',ChartNoAxesColumnIncreasing],['products','商品別分析',Box],['items','差異明細',FileText],
  ['top','全社TOP30',Trophy],['similar','類似差異',ScanSearch],['docs','伝票照合',ReceiptText],
+ ['proposals','提案事項一覧',ListChecks],
  ['next','翌月の点検候補',ClipboardCheck],['follow','月次フォロー',ClipboardCheck],['fabric','Fabric照合',CloudCheck]
 ]
 export const alias=name=>name||'自社データ'

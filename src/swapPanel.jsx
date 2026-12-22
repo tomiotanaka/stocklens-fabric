@@ -1,4 +1,6 @@
 import React,{useMemo,useState} from 'react'
+import {ProposalList,AnswerButtons,useProposals,useSampleHistory} from './proposalLog.jsx'
+import {pending,action} from './proposals.js'
 import {server} from './data'
 import {displayQty,reconcile} from './reconcile.js'
 import {rankDocuments} from './docPriority.js'
@@ -24,7 +26,7 @@ const checks={
   occupied:'この棚番には、同じ営業所の今月の明細に別の商品があります。現場で空きを確認してください。',
   check:'棚番上は隣り合いません。現場で距離・空き・保管条件を確認してください。'
 }
-function ShelfAdvice({item,occupied}){
+function ShelfAdvice({item,occupied,answer}){
   const {site,a,b,relation,count,current,last}=item
   const [moving,move]=useState(a.sku),[target,change]=useState('')
   const label=p=>(p.name||p.sku)+'（'+p.shelf+'）'
@@ -32,7 +34,7 @@ function ShelfAdvice({item,occupied}){
   return <section className="shelfAdvice">
     <div className="swapHead"><strong>再発防止　置き場所を離しましょう</strong><b>{site}　取違確認 {count}件</b></div>
     <p>{label(a)} と {label(b)} は{relation==='same'?'同じ棚番です。':'棚番が隣り合っています。'}{current?'今月の確認は'+current+'件です。':'直近の確認は'+last+'です。今月の差異は原票で確認してください。'}</p>
-    <p>現場でも近ければ、保管条件の合う別の棚に片方を移し、棚札と登録棚番をそろえてください。移動が難しい場合は、仕切りや商品名を大きくした棚札で区別します。</p>
+    <p>{action}</p>
     <details>
       <summary>移動先の棚番を試す</summary>
       <div className="shelfFields">
@@ -42,25 +44,33 @@ function ShelfAdvice({item,occupied}){
       <div role="status" className="shelfResult">{checks[result]}</div>
       <small>試算だけで登録は変わりません。実際に移動したら、次の棚卸し表に新しいロケーションを入れて再確認します。</small>
     </details>
+    <AnswerButtons id={item.proposalId} answer={answer}/>
+    <small>回答すると提案を閉じます。「今のままでよい」は「改善必要なし」として一覧に残ります。</small>
   </section>
 }
 
-export function SwapPanel({analysis,site='',onOpen}){
+export function SwapPanel({analysis,site='',onOpen,book,openLog}){
+  const [expanded,toggle]=useState(false)
   const [term,find]=useState(''),[limit,show]=useState(4)
   const norm=s=>s.normalize('NFKC').toLowerCase()
   const all=analysis.pairs.filter(x=>!site||x.b.site===site)
   const list=term?all.filter(({a,b,sale})=>norm([a.sku,b.sku,a.name,b.name,b.site,sale?.id,sale?.customer,sale?.customerName,a.shelf,b.shelf].join(' ')).includes(norm(term))):all
   const [adviceLimit,expand]=useState(2)
   const related=new Set(list.map(pair=>pair.shelfNotice?.id))
-  const advice=analysis.advice.filter(x=>(!site||x.site===site)&&(!term||related.has(x.id)||
+  const advice=analysis.advice.filter(x=>pending(book.entries,x)&&(!site||x.site===site)&&(!term||related.has(x.id)||
     norm([x.a.sku,x.b.sku,x.a.name,x.b.name,x.site,x.a.shelf,x.b.shelf].join(' ')).includes(norm(term))))
   let rank=0
   return <section className="swapBox">
     <div className="swapHead"><h3>商品の取り違え候補</h3><b>{list.length}組</b></div>
     <p>同じ月・営業所で、余った商品を計上し、不足した商品を出荷した可能性を調べます。既知の未計上分を引いた後の数量です。</p>
     {analysis.limited&&<p role="alert">比較上限に達したため一部のみ表示しています。月・営業所で分けて取り込んでください。</p>}
+    <div className="proposalLink">
+      <button type="button" {...(!openLog?{'aria-expanded':expanded}:{})} onClick={openLog||(()=>toggle(!expanded))}>{expanded?'一覧を閉じる':'提案事項一覧'}（{book.entries.size}件）</button>
+      {book.message&&<span role="status">{book.message}</span>}
+    </div>
+    {expanded&&<ProposalList book={book}/>}
     {(all.length>0||analysis.advice.length>0)&&<input type="search" aria-label="取り違え候補を検索" value={term} placeholder="品番・商品名・棚・代表伝票で検索" onChange={e=>{find(e.target.value);show(4)}}/>}
-    {advice.slice(0,adviceLimit).map(item=><ShelfAdvice item={item} key={item.id} occupied={analysis.occupied}/>)}
+    {advice.slice(0,adviceLimit).map(item=><ShelfAdvice item={item} answer={book.answer} key={item.proposalId} occupied={analysis.occupied}/>)}
     {advice.length>adviceLimit&&<button type="button" onClick={()=>expand(adviceLimit+5)}>ほかの配置見直しを表示（残り{advice.length-adviceLimit}組）</button>}
     {list.slice(0,limit).map(({a,b,score,reasons,sale,label,f1,f2,flags,shelfNotice},i)=>{
       if(!i||list[i-1].score!==score)rank=i+1
@@ -145,6 +155,8 @@ export function SwapDemo(){
     const d=sampleSwaps(mode)
     return rankDocuments(d,sampleMonth,reconcile(d,sampleMonth,'',true))
   },[mode])
+  const history=useSampleHistory()
+  const book=useProposals(history,swaps.advice,sampleMonth)
   return <main className="slTrial">
     <a href="#signals">← ケース・ボールの取り違え</a>
     <div className="slCaption">STOCKLENS　/　架空の出荷例</div>
@@ -152,8 +164,8 @@ export function SwapDemo(){
     <p>9月、福岡で牛肉コロッケが10pk不足。野菜コロッケを10pk計上した伝票は2枚あります。過去の履歴や余った数を変えて、確認する順番を比べてください。</p>
     <div className="slSwitch">{['履歴あり','履歴なし','過剰を9pkに変更','棚を離した場合'].map((v,i)=><button key={i} aria-pressed={mode===i} onClick={()=>set(i)}>{v}</button>)}</div>
     <p className="slSummary">{['みどり食堂は過去12件すべて牛肉。9月15日の S203 を先に確認します。','野菜が10pk余り。得意先の履歴を外すと、2枚は同順位になります。','過不足が1pkずれ、コロッケは候補から外れます。唐揚げは1ケースずつの差です。','野菜を F-02 から F-08 に変更した仮定です。配置の提案は消えますが、伝票の確認は引き続き必要です。'][mode]}</p>
-    <SwapPanel key={'pairs'+mode} analysis={swaps}/>
-    <Signals key={'docs'+mode} sample items={items.filter(i=>i.swap)}/>
+    <SwapPanel key={'pairs'+mode} analysis={swaps} book={book}/>
+    <Signals log={book.entries} key={'docs'+mode} sample items={items.filter(i=>i.swap)}/>
     <SwapCheck key={'check'+mode} analysis={swaps}/>
     <a href="#import">自社データを取り込む →</a>
   </main>

@@ -32,3 +32,21 @@
 .shelfResult{font-weight:650;margin:6px 0}
 .swapBox .shelfCheck{color:#68512b;font-size:13px}
 @media(max-width:550px){.shelfFields{grid-template-columns:1fr}.swapBox .shelfAdvice{padding:12px}.shelfFields select,.shelfFields input{font-size:16px}}
+.proposalLink,.proposalActions,.proposalFilters,.proposalProducts{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:8px 0}
+.proposalLink span,.proposalList [role=status]{color:#036358;font-weight:650}
+.proposalActions button,.proposalFilters button,.proposalLink button{min-height:42px}
+.proposalActions button:last-child,.proposalFilters button[aria-pressed=true]{background:#07685d;border-color:#07685d;color:white}
+.proposalList small,.shelfAdvice small{display:block;color:#445d68;line-height:1.6;font-size:13px}
+.proposalList input{margin-top:14px}
+.proposalItem{border-top:1px solid #cbdcde;margin-top:12px;padding-top:18px}
+.proposalItem .swapHead{font-size:16px}
+.proposalState,.proposalProducts b{border-radius:5px;font-size:13px;font-weight:700;padding:4px 8px}
+.proposalState.keep,.proposalProducts b{background:#eaf1fb;color:#254973}
+.proposalState.done{background:#d9f5eb;color:#005443}
+.proposalState.open{background:#fff0d7;color:#874212}
+.proposalProducts>div{min-width:0;font-weight:600}
+.proposalProducts small{display:inline;font-weight:400}
+.proposalEvents{list-style:none;background:#f3f7f9;border-radius:8px;padding:10px 14px;margin:10px 0}
+.proposalEvents li{display:flex;gap:2px 14px;flex-wrap:wrap;align-items:baseline;padding:3px 0}
+.proposalEvents time{color:#455e70;font-size:13px;font-variant-numeric:tabular-nums}
+@media(max-width:540px){.proposalFilters,.proposalActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.proposalActions button,.proposalFilters button{font-size:13px;padding:8px 3px;margin:0}.proposalEvents li{display:grid}.proposalList .swapHead{font-size:15px}}

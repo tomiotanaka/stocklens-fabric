@@ -1,3 +1,6 @@
+import {ProposalList,useProposals} from './proposalLog.jsx'
+import {register} from './proposals.js'
+import {shelfReview} from './swaps.js'
 import {SwapPanel,SwapCheck} from './swapPanel.jsx'
 import {rankDocuments} from './docPriority.js'
 import {Signals} from './signals.jsx'
@@ -477,7 +480,7 @@ function Config({ keep, rows, idx, headers, book, data, commit, profiles, store 
   )
 }
 const fmt = (n) => (n == null ? '—' : n.toLocaleString('ja-JP') + '円')
-function Results({ data, guided, marks, update, company, page, go, keep }) {
+function Results({ data, proposalHistory, guided, marks, update, company, page, go, keep }) {
   const [months, sites] = useMemo(() => {
     const rows = Array.from(data.inventory.values())
     return [
@@ -498,6 +501,7 @@ function Results({ data, guided, marks, update, company, page, go, keep }) {
   const r = useMemo(() => evaluate(data, month, site), [data, month, site])
   const detailed = useMemo(()=>reviewLedger(data,month,'',true),[data,month])
   const ranking = useMemo(()=>rankDocuments(data,month,detailed,company,marks),[data,month,detailed,company,marks])
+  const proposals=useProposals(proposalHistory,ranking.swaps.advice,month)
   const {all} = ranking
   const ordered = useMemo(()=>site?ranking.items.filter(({row})=>row[4]===site||row[7]===site):ranking.items,[ranking,site])
   const missingDocs=useMemo(()=>ordered.filter(x=>needsReceipt(x.row)),[ordered])
@@ -607,6 +611,7 @@ function Results({ data, guided, marks, update, company, page, go, keep }) {
     filterMissing(false)
     search('')
   }
+  if(page==='proposals')return <ProposalList book={proposals}/>
   return (
     <section className="imStack">
       <div className="imLine">
@@ -680,7 +685,7 @@ function Results({ data, guided, marks, update, company, page, go, keep }) {
           ))}
         </div>}
         <p>{note}</p>
-        {tab==='similar'&&<SwapPanel key={month+site} analysis={ranking.swaps} site={site} onOpen={id=>{view('docs');reset();setDocFilter(id)}}/>}
+        {tab==='similar'&&<SwapPanel book={proposals} openLog={page?()=>go('proposals'):null} key={month+site} analysis={ranking.swaps} site={site} onOpen={id=>{view('docs');reset();setDocFilter(id)}}/>}
         {tab==='similar'&&<h3>その他の類似差異</h3>}
         {tab==='docs'&&missingDocs.length>0&&<div className="imNotice">
           <strong>追加確認　出庫一致・入庫明細なし {missingDocs.length}枚</strong>
@@ -715,7 +720,7 @@ function Results({ data, guided, marks, update, company, page, go, keep }) {
             CSV保存（{matches.length}件）
           </button>
         </div>
-        {tab==='docs'&&!!matches.length&&<Signals key={JSON.stringify(['rank',month,site,term,missingOnly])} items={signals}/>}
+        {tab==='docs'&&!!matches.length&&<Signals log={proposals.entries} key={JSON.stringify(['rank',month,site,term,missingOnly])} items={signals}/>}
         {matches.length ? (
           <>
             {tab === 'docs' && (
@@ -774,13 +779,19 @@ export function Importer({seed,save,names,status,openCompany}) {
   const [marks, setMarks] = useState(()=>seed.marks||new Map())
   const [company, selectCompany] = useState(seed.company)
   const local=data.source==='local'
+  const [proposals,setProposals]=useState(()=>seed.proposals||new Map())
+  const proposalHistory={log:proposals,temporary:!local||!keep,async save(next){
+    if(local&&keep&&!await save(company,{data,marks,proposals:next}))return false
+    setProposals(next)
+    return true
+  }}
   const workspace=local && data.inventory.size>0
   function go(id){
     confirm(false);warn('');tell('')
     setPage(id);window.scrollTo(0,0)
   }
   async function applyMarks(next){
-    if(local&&keep&&!await save(company,{data,marks:next}))return
+    if(local&&keep&&!await save(company,{data,marks:next,proposals}))return
     setMarks(next)
   }
   function update(next){void applyMarks(next);return local&&keep?'保存結果は画面上部で確認できます。':undefined}
@@ -797,6 +808,7 @@ export function Importer({seed,save,names,status,openCompany}) {
   function switchTo(value) {
     if(names.includes(value))return openCompany(value)
     setMarks(new Map())
+    setProposals(new Map())
     setData(emptyData())
     selectCompany(value)
     createCompany(false)
@@ -817,6 +829,7 @@ export function Importer({seed,save,names,status,openCompany}) {
         next = merge(next, convert(rows, 0, cfg, b, next), false)
       }
       update(new Map())
+      setProposals(new Map())
       setData(next)
       rev((n) => n + 1)
       guide(true)
@@ -865,7 +878,12 @@ export function Importer({seed,save,names,status,openCompany}) {
       window.alert('この会社には保存済みの明細があります。履歴を開いてから追加するか、別の会社を選んでください。');setBook(null);return
     }
     const valid=replaced?new Map():marks
-    if(next.source==='local'&&keep&&!await save(company,{data:next,marks:valid}))return
+    let latest=''
+    for(const row of next.inventory.values())if(row.month>latest)latest=row.month
+    const prior=local&&next.source==='local'?proposals:new Map()
+    const log=latest?register(prior,shelfReview(next,latest).notices.values(),latest):prior
+    if(next.source==='local'&&keep&&!await save(company,{data:next,marks:valid,proposals:log}))return
+    setProposals(log)
     if(next.source==='local'){
       history.replaceState(null,'',location.pathname+location.search)
       setPage('home')
@@ -896,7 +914,7 @@ export function Importer({seed,save,names,status,openCompany}) {
       </div>}
       {!filled&&!book&&<section className="panel igIntro">
         <h2>自社データの取り込み</h2>
-        <label className="imCheck"><input type="checkbox" checked={keep} disabled={seed.disabled} onChange={e=>persist(e.target.checked)}/>このブラウザに毎月の明細と判定を自動保存する</label>
+        <label className="imCheck"><input type="checkbox" checked={keep} disabled={seed.disabled} onChange={e=>persist(e.target.checked)}/>このブラウザに毎月の明細・判定・提案履歴を自動保存する</label>
         <p>自動送信はありません。同じブラウザの利用者は履歴を読めるため、共用PCでは保存をオフにしてください。</p>
         {names.length>0&&<div className="imActions">保存した履歴を開く {names.map(n=><button key={n} className="secondary" onClick={()=>openCompany(n)}>{alias(n)}</button>)}</div>}
       </section>}
@@ -987,7 +1005,7 @@ export function Importer({seed,save,names,status,openCompany}) {
               </div>
               {clear ? (
                 <div className="imActions">
-                  <b>{local&&keep?alias(company)+'の全期間の保存明細・判定を削除します。':'この画面の内容を消去します。'}</b>
+                  <b>{local&&keep?alias(company)+'の全期間の保存明細・判定・提案履歴を削除します。':'この画面の内容を消去します。'}</b>
                   <button
                     className="secondary"
                     onClick={async () => {
@@ -995,6 +1013,7 @@ export function Importer({seed,save,names,status,openCompany}) {
                       history.replaceState(null,'',location.pathname+location.search)
                       guide(false)
                       setMarks(new Map())
+                      setProposals(new Map())
                       setData(emptyData())
                       confirm(false)
                       tell('取り込んだデータを消去しました。')
@@ -1055,7 +1074,7 @@ export function Importer({seed,save,names,status,openCompany}) {
             {message && <p role="status">{message}</p>}
           </section>
           {workspace?null:data.inventory.size > 0 ? (
-            <Results {...{marks,update,company}} key={version} data={data} guided={guided} />
+            <Results proposalHistory={proposalHistory} {...{marks,update,company}} key={version} data={data} guided={guided} />
           ) : (
             <div className="imSteps">
               {[
@@ -1140,7 +1159,7 @@ export function Importer({seed,save,names,status,openCompany}) {
   return <Frame {...{page,go,company,names,status}} locked={!!book||busy} openCompany={changeCompany} saved={keep}>
     {page==='upload'?form:<div className="imRoot imStack">
       {message&&<p role="status">{message}</p>}
-      <Results key={version} {...{data,marks,update,company,page,go,keep}}/>
+      <Results proposalHistory={proposalHistory} key={version} {...{data,marks,update,company,page,go,keep}}/>
     </div>}
   </Frame>
 }

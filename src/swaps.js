@@ -44,7 +44,7 @@ const incidentKey=(site,x,y)=>x<y?key(site,x,y):key(site,y,x)
 
 // Use the selected month's shelf positions even for an earlier incident.
 // The prevention step is independent of the direction and amount of a new discrepancy.
-function shelfReview(data,month){
+export function shelfReview(data,month){
   const recorded=new Map(),occupied=new Set()
   for(const v of data.inventory.values()){
     if(v.month===month&&hasShelf(v.shelf))occupied.add(key(v.site,shelfCode(v.shelf)))
@@ -55,10 +55,11 @@ function shelfReview(data,month){
     const b=data.inventory.get(key(month,t.site,t.confirmedSku))
     if(!a||!b)continue
     const id=incidentKey(t.site,a.sku,b.sku)
-    const item=recorded.get(id)||{id,site:t.site,a,b,count:0,current:0,last:t.month}
+    const item=recorded.get(id)||{id,site:t.site,a,b,count:0,current:0,last:t.month,latest:[]}
     item.count++
     if(t.month===month)item.current++
-    if(t.month>item.last)item.last=t.month
+    if(t.month>item.last){item.last=t.month;item.latest=[]}
+    if(t.month===item.last)item.latest.push(key(t.shipped,t.id,t.sku))
     recorded.set(id,item)
   }
   const notices=new Map()
@@ -66,7 +67,12 @@ function shelfReview(data,month){
     const {a,b,current}=item
     if(!current&&!a.qty&&!b.qty)continue
     const relation=shelfRelation(a.shelf,b.shelf)
-    if(relation==='same'||relation==='adjacent')notices.set(item.id,{...item,relation})
+    if(relation!=='same'&&relation!=='adjacent')continue
+    // Same risk across reporting months, fresh review for a new position or confirmation.
+    const positions=[a,b].map(v=>key(v.sku,shelfCode(v.shelf))).sort()
+    const proposalId=key(item.site,positions,item.last,item.latest.sort())
+    const {latest,...notice}=item
+    notices.set(item.id,{...notice,relation,proposalId})
   }
   return {notices,occupied}
 }
